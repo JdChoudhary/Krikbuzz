@@ -21,9 +21,18 @@ const openApiDocument = generateOpenApiDocument(serverRouter, {
 });
 
 if (env.NODE_ENV !== "prod") {
+  const allowedOrigins = new Set(
+    (process.env.AUTH_TRUSTED_ORIGINS ?? "http://localhost:3000")
+      .split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+  );
   app.use(
     cors({
-      origin: "*",
+      origin: (origin, callback) => {
+        callback(null, !origin || allowedOrigins.has(origin));
+      },
+      credentials: true,
     }),
   );
 }
