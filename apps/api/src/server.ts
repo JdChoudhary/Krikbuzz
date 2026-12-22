@@ -36,10 +36,25 @@ if (env.NODE_ENV !== "prod") {
     }),
   );
 }
+app.use(
+  (err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const e = err as { type?: string; status?: number };
 
+    if (e?.type === "entity.parse.failed") {
+      return res.status(400).json({ error: "Malformed JSON body" });
+    }
+    if (e?.type === "entity.too.large") {
+      return res.status(413).json({ error: "Request body too large" });
+    }
+    if (res.headersSent) return next(err);
+
+    console.error(err);
+    return res.status(500).json({ error: "Internal server error" });
+  },
+);
 // Custom auth routes first, so they win over the Better Auth catch-all.
 // They must run before the global JSON parser because the catch-all needs the raw body.
-app.post("/api/auth/signup", express.json(), async (req, res) => {
+app.post("/api/auth/signup", app.use(express.json()), async (req, res) => {
   try {
     const { email, password, name } = req.body ?? {};
     if (
@@ -69,7 +84,7 @@ app.post("/api/auth/signup", express.json(), async (req, res) => {
   }
 });
 
-app.post("/api/auth/login", express.json(), async (req, res) => {
+app.post("/api/auth/login", app.use(express.json()), async (req, res) => {
   try {
     const { email, password } = req.body ?? {};
     if (typeof email !== "string" || typeof password !== "string") {
