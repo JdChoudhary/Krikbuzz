@@ -1,6 +1,9 @@
 import express from "express";
 import { logger } from "@repo/logger";
 import cors from "cors";
+import { auth } from "@repo/auth";
+import { APIError } from "better-auth/api";
+import { toNodeHandler } from "better-auth/node";
 
 import * as trpcExpress from "@trpc/server/adapters/express";
 import { generateOpenApiDocument, createOpenApiExpressMiddleware } from "trpc-to-openapi";
@@ -24,6 +27,63 @@ if (env.NODE_ENV !== "prod") {
     }),
   );
 }
+
+// Custom auth routes first, so they win over the Better Auth catch-all.
+// They must run before the global JSON parser because the catch-all needs the raw body.
+app.post("/api/auth/signup", express.json(), async (req, res) => {
+  try {
+    const { email, password, name } = req.body ?? {};
+    if (
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      typeof name !== "string"
+    ) {
+      return res.status(400).json({ error: "email, password and name are required" });
+    }
+
+    const result = await auth.api.signUpEmail({
+      body: { email, password, name },
+    });
+
+    // Token can be null if autoSignIn is off or email verification is required.
+    let token = "token" in result ? result.token : null;
+    let user = result.user;
+    if (!token) {
+      const login = await auth.api.signInEmail({ body: { email, password } });
+      token = login.token;
+      user = login.user;
+    }
+
+    return res.status(201).json({ token, user });
+  } catch (e) {
+    return handleError(e, res);
+  }
+});
+
+app.post("/api/auth/login", express.json(), async (req, res) => {
+  try {
+    const { email, password } = req.body ?? {};
+    if (typeof email !== "string" || typeof password !== "string") {
+      return res.status(400).json({ error: "email and password are required" });
+    }
+
+    const result = await auth.api.signInEmail({ body: { email, password } });
+    return res.json({ token: result.token, user: result.user });
+  } catch (e) {
+    return handleError(e, res);
+  }
+});
+
+function handleError(e: unknown, res: express.Response) {
+  if (e instanceof APIError) {
+    return res.status(Number(e.statusCode)).json({ error: e.message });
+  }
+  console.error(e);
+  return res.status(500).json({ error: "Internal server error" });
+}
+
+// Everything else under /api/auth (session, sign-out, etc.). Express 5 wildcard.
+app.all("/api/auth/*splat", toNodeHandler(auth));
 
 app.use(express.json());
 
