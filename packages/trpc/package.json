@@ -1,0 +1,23 @@
+{
+  "name": "@repo/trpc",
+  "version": "1.0.0",
+  "private": true,
+  "main": "./server/index.ts",
+  "types": "./server/index.ts",
+  "exports": {
+    "./client": "./client/index.ts",
+    "./server": "./server/index.ts"
+  },
+  "devDependencies": {
+    "@repo/eslint-config": "workspace:*",
+    "@repo/typescript-config": "workspace:*",
+    "dotenv-cli": "^11.0.0",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@trpc/client": "^11.37.2",
+    "@trpc/server": "^11.37.2",
+    "trpc-to-openapi": "^3.1.0",
+    "zod": "^4.3.5"
+  }
+}
