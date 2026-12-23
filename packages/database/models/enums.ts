@@ -29,3 +29,9 @@ export const chatMessageStatusEnum = pgEnum("chat_message_status", [
   "visible",
   "blocked",
 ]);
+
+export const aiArtifactStatusEnum = pgEnum("ai_artifact_status", [
+  "pending",
+  "ready",
+  "failed",
+]);
