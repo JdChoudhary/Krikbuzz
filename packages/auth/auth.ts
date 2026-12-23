@@ -33,7 +33,14 @@ export const auth = betterAuth({
           },
         }
       : undefined,
-  plugins: [bearer(), openAPI(), adminPlugin()],
+  plugins: [
+    bearer(),
+    openAPI(),
+    adminPlugin({
+      defaultRole: "fan",
+      adminRoles: ["admin"],
+    }),
+  ],
 });
 
 export type Auth = typeof auth;
