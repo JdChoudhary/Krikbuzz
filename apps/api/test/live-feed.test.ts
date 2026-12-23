@@ -5,7 +5,6 @@ import { once } from "node:events";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { after, before, test } from "node:test";
-import { auth } from "@repo/auth";
 import { db, eq, user } from "@repo/database";
 import { BallService, DemoService, MatchService, matchModel } from "@repo/services";
 import { app } from "../src/server";
@@ -159,6 +158,97 @@ test("ten wickets end the innings and set a chase target", async () => {
   assert.equal(board.current?.targetRuns, 1);
 });
 
+test("simulation uses fallback rosters for inherited property names", async () => {
+  const id = "inherited";
+  await matches.createMatch({
+    ...fixture,
+    id,
+    status: "live",
+    homeTeam: "constructor",
+    awayTeam: "toString",
+  });
+  const ball = await dots.simulateMatchBall(id);
+  assert.equal(ball.striker, "constructor Batter 1");
+  assert.equal(ball.bowler, "toString Bowler 1");
+});
+
+test("unsupported formats fail before a delivery is recorded", async () => {
+  const id = "long-format";
+  await assert.rejects(matches.createMatch({ ...fixture, id, totalInnings: 3 }), {
+    code: "INVALID_MATCH",
+  });
+  await liveMatch(id);
+  await pool.query("UPDATE matches SET total_innings = 4 WHERE id = $1", [id]);
+  await assert.rejects(dots.simulateMatchBall(id), { code: "UNSUPPORTED_FORMAT" });
+  assert.equal((await matches.requireMatch(id)).currentSeq, 0);
+});
+
+test("replay has a hard default budget and a gapless continuation", async () => {
+  const matchId = await liveMatch("long-history");
+  await pool.query(
+    "INSERT INTO innings (match_id, innings_number, batting_team, bowling_team) VALUES ($1, 1, 'A', 'B')",
+    [matchId],
+  );
+  await pool.query(
+    `INSERT INTO balls (match_id, innings_id, innings_number, seq, over_number, ball_in_over)
+     SELECT match_id, id, 1, n, (n-1)/6, 1+(n-1)%6
+     FROM innings, generate_series(1,5001) n WHERE match_id = $1`,
+    [matchId],
+  );
+  await pool.query("UPDATE matches SET current_seq = 5001 WHERE id = $1", [matchId]);
+  const first = await balls.replayPage(matchId);
+  assert.equal(first.balls.length, 5000);
+  assert.equal(first.nextSince, 5000);
+  const last = await balls.replayPage(matchId, {
+    since: first.nextSince,
+    sinceId: first.balls.at(-1)!.id,
+  });
+  assert.deepEqual(
+    last.balls.map((b) => b.seq),
+    [5001],
+  );
+  assert.equal(last.nextSince, undefined);
+  await assert.rejects(balls.replayPage(matchId, { limit: 5001 }), { code: "INVALID_LIMIT" });
+});
+
+test("the demo reset and simulator reject overlaps in either order", async (t) => {
+  await matches.ensureDemoMatch();
+  t.after(async () => {
+    await pool.query("DELETE FROM matches WHERE id = 'demo'");
+  });
+  const lock = "SELECT pg_try_advisory_xact_lock(71432, hashtext('demo')) AS acquired";
+  const seed = await pool.connect();
+  try {
+    await seed.query("BEGIN");
+    assert.equal((await seed.query(lock)).rows[0].acquired, true);
+    await assert.rejects(dots.simulateMatchBall("demo"), { code: "DEMO_BUSY" });
+    await seed.query("ROLLBACK");
+
+    // Block the delivery on its row lock, then try to reset while it is in flight.
+    await seed.query("BEGIN");
+    await seed.query("SELECT id FROM matches WHERE id = 'demo' FOR UPDATE");
+    const delivery = dots.simulateMatchBall("demo");
+    try {
+      await t.waitFor(
+        async () => {
+          const blocked = await seed.query(
+            "SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))",
+          );
+          assert.ok(blocked.rows.length);
+        },
+        { timeout: 3000, interval: 10 },
+      );
+      assert.equal((await seed.query(lock)).rows[0].acquired, false);
+    } finally {
+      await seed.query("ROLLBACK");
+      await delivery;
+    }
+  } finally {
+    await seed.query("ROLLBACK");
+    seed.release();
+  }
+});
+
 test("demo restarts preserve replay across the over limit and a successful chase", async () => {
   await matches.createMatch({ ...fixture, id: "demo", status: "live", oversPerInnings: 1 });
   for (let n = 0; n < 6; n++) await dots.simulateMatchBall("demo");
@@ -191,19 +281,42 @@ test("HTTP replay, scoreboard and bearer permissions for simulation", async (t) 
   await once(server, "listening");
   const address = server.address();
   assert.ok(address && typeof address === "object");
-  const api = "http://127.0.0.1:" + address.port + "/api";
+  const origin = "http://127.0.0.1:" + address.port;
+  const api = origin + "/api";
   const match = api + "/matches/" + (await liveMatch("http"));
   const simulate = (token?: string) =>
     fetch(match + "/simulate", {
       method: "POST",
       headers: token ? { Authorization: "Bearer " + token } : {},
     });
+  // Empty POSTs reach tRPC, but the adapter must still reject non-JSON payloads.
   assert.equal((await simulate()).status, 401);
-  // Issue a real session for the fixture. All match calls go through HTTP.
-  const fan = await auth.api.signUpEmail({
-    body: { name: "Test Fan", email: randomUUID() + "@example.com", password: randomUUID() },
-  });
+  const unsupported = await fetch(match + "/simulate", { method: "POST", body: "text" });
+  assert.equal(unsupported.status, 415);
+  const postAuth = (path: string, body: string) =>
+    fetch(api + "/auth/" + path, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:8000").origin,
+      },
+      body,
+    });
+  const credentials = { email: randomUUID() + "@example.com", password: randomUUID() };
+  const malformed = await postAuth("signup", "{");
+  assert.equal(malformed.status, 400);
+  assert.deepEqual(await malformed.json(), { error: "Malformed JSON body" });
+  const signup = await postAuth("signup", JSON.stringify({ ...credentials, name: "Test Fan" }));
+  assert.equal(signup.status, 201);
+  const fan = (await signup.json()) as { token: string; user: { id: string } };
   assert.ok(fan.token);
+  const login = await postAuth("login", JSON.stringify(credentials));
+  assert.equal(login.status, 200);
+  assert.equal(((await login.json()) as { user: { id: string } }).user.id, fan.user.id);
+  // This goes through Better Auth's catch-all, which must receive the original stream.
+  const nativeLogin = await postAuth("sign-in/email", JSON.stringify(credentials));
+  assert.equal(nativeLogin.status, 200);
+  assert.equal(((await nativeLogin.json()) as { user: { id: string } }).user.id, fan.user.id);
   assert.equal((await simulate(fan.token)).status, 403);
   assert.deepEqual(await (await fetch(match + "/balls?since=0")).json(), { balls: [] });
   await db.update(user).set({ role: "admin" }).where(eq(user.id, fan.user.id));
@@ -232,6 +345,43 @@ test("HTTP replay, scoreboard and bearer permissions for simulation", async (t) 
     stored.reduce((n, b) => n + b.runs, 0),
   );
   assert.equal(board.current?.legalBalls, stored.filter((b) => b.isLegal).length);
+  const direct = await fetch(origin + "/trpc/matches.simulate", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + fan.token, "Content-Type": "application/json" },
+    body: JSON.stringify({ matchId: "http" }),
+  });
+  assert.equal(direct.status, 200);
+  const result = (await direct.json()) as { result: { data: { seq: number } } };
+  assert.equal(result.result.data.seq, 4);
+  const page = (await (await fetch(match + "/balls?since=0&limit=2")).json()) as {
+    balls: { seq: number; id: string }[];
+    nextSince: number;
+  };
+  assert.equal(page.nextSince, 2);
+  const cursor = match + "/balls?since=" + page.nextSince + "&sinceId=" + page.balls[1]!.id;
+  const continuation = (await (await fetch(cursor)).json()) as { balls: { seq: number }[] };
+  assert.deepEqual(
+    continuation.balls.map((b) => b.seq),
+    [3, 4],
+  );
+  assert.equal((await fetch(match + "/balls?limit=5001")).status, 400);
+  assert.equal((await fetch(match + "/balls?since=2&sinceId=bad")).status, 400);
+
+  // A local fixture reset may reuse both the match ID and the old cursor's sequence.
+  await pool.query("DELETE FROM matches WHERE id = 'http'");
+  await liveMatch("http");
+  for (let n = 0; n < 2; n++) await dots.simulateMatchBall("http");
+  const reset = { balls: [], resetRequired: true };
+  assert.deepEqual(await (await fetch(cursor)).json(), reset);
+  assert.deepEqual(await (await fetch(match + "/balls?since=4")).json(), reset);
+  await dots.simulateMatchBall("http");
+  assert.deepEqual(await (await fetch(cursor)).json(), reset);
+  const rebuilt = await balls.listSince("http");
+  assert.deepEqual(
+    rebuilt.map((b) => b.seq),
+    [1, 2, 3],
+  );
+  assert.notEqual(rebuilt[1]!.id, page.balls[1]!.id);
   assert.equal((await fetch(match + "/balls?since=-1")).status, 400);
   assert.equal((await fetch(api + "/matches/missing/scoreboard")).status, 404);
 });
