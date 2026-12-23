@@ -36,25 +36,11 @@ if (env.NODE_ENV !== "prod") {
     }),
   );
 }
-app.use(
-  (err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
-    const e = err as { type?: string; status?: number };
 
-    if (e?.type === "entity.parse.failed") {
-      return res.status(400).json({ error: "Malformed JSON body" });
-    }
-    if (e?.type === "entity.too.large") {
-      return res.status(413).json({ error: "Request body too large" });
-    }
-    if (res.headersSent) return next(err);
-
-    console.error(err);
-    return res.status(500).json({ error: "Internal server error" });
-  },
-);
 // Custom auth routes first, so they win over the Better Auth catch-all.
 // They must run before the global JSON parser because the catch-all needs the raw body.
-app.post("/api/auth/signup", app.use(express.json()), async (req, res) => {
+const jsonParser = express.json();
+app.post("/api/auth/signup", jsonParser, async (req, res) => {
   try {
     const { email, password, name } = req.body ?? {};
     if (
@@ -84,7 +70,7 @@ app.post("/api/auth/signup", app.use(express.json()), async (req, res) => {
   }
 });
 
-app.post("/api/auth/login", app.use(express.json()), async (req, res) => {
+app.post("/api/auth/login", jsonParser, async (req, res) => {
   try {
     const { email, password } = req.body ?? {};
     if (typeof email !== "string" || typeof password !== "string") {
@@ -110,6 +96,22 @@ function handleError(e: unknown, res: express.Response) {
 app.all("/api/auth/*splat", toNodeHandler(auth));
 
 app.use(express.json());
+app.use(
+  (err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const e = err as { type?: string; status?: number };
+
+    if (e?.type === "entity.parse.failed") {
+      return res.status(400).json({ error: "Malformed JSON body" });
+    }
+    if (e?.type === "entity.too.large") {
+      return res.status(413).json({ error: "Request body too large" });
+    }
+    if (res.headersSent) return next(err);
+
+    console.error(err);
+    return res.status(500).json({ error: "Internal server error" });
+  },
+);
 
 app.get("/", (req, res) => {
   return res.json({ message: "Krikbuzz is up and running..." });
@@ -129,6 +131,17 @@ app.use("/docs", apiReference({ url: "/openapi.json" }));
 
 app.use(
   "/api",
+  (req, _res, next) => {
+    // trpc-to-openapi requires a content type even for POSTs with only path parameters.
+    if (
+      req.method === "POST" &&
+      req.headers["transfer-encoding"] === undefined &&
+      (req.headers["content-length"] ?? "0") === "0"
+    ) {
+      req.headers["content-type"] ??= "application/json";
+    }
+    next();
+  },
   createOpenApiExpressMiddleware({
     router: serverRouter,
     createContext,

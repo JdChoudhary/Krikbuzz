@@ -1,0 +1,408 @@
+import { schema } from "./isolate";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { readFileSync, readdirSync } from "node:fs";
+import { resolve } from "node:path";
+import { after, before, test } from "node:test";
+import { db, eq, user } from "@repo/database";
+import { BallService, DemoService, MatchService, matchModel } from "@repo/services";
+import { app } from "../src/server";
+
+const matches = new MatchService();
+const balls = new BallService();
+const dots = new DemoService(() => 0);
+const fixture = { title: "Test match", homeTeam: "India", awayTeam: "Australia" };
+const pool = db.$client;
+let created = false;
+
+before(async () => {
+  await pool.query("CREATE SCHEMA " + schema);
+  created = true;
+  const result = await pool.query("SELECT current_schema() AS name");
+  assert.equal(result.rows[0].name, schema);
+  const migrations = resolve(__dirname, "../../../packages/database/drizzle");
+  for (const directory of readdirSync(migrations, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => d.name)
+    .sort()) {
+    await pool.query(readFileSync(resolve(migrations, directory, "migration.sql"), "utf8"));
+  }
+  const tables = await pool.query("SELECT to_regclass('balls') AS balls");
+  assert.ok(
+    tables.rows[0].balls,
+    "Generate cricket migrations first with pnpm --filter @repo/database db:generate",
+  );
+});
+
+after(async () => {
+  try {
+    if (created) await pool.query("DROP SCHEMA " + schema + " CASCADE");
+  } finally {
+    await pool.end();
+  }
+});
+
+test("overs and rate use six legal balls per over", () => {
+  assert.equal(matchModel.formatOvers(22), "3.4");
+  assert.equal(matchModel.calculateRunRate(1, 0), 0);
+  assert.equal(matchModel.calculateRunRate(30, 22), 8.18);
+  assert.equal(matchModel.calculateRunRate(1, 48), 0.13);
+});
+
+test("only live matches accept deliveries and completed matches stay closed", async () => {
+  const id = "fixture";
+  await matches.createMatch({ ...fixture, id });
+  assert.equal((await matches.getScoreboard(id)).current, null);
+  await assert.rejects(matches.createMatch({ ...fixture, id }), { statusCode: 409 });
+  await assert.rejects(dots.simulateMatchBall(id), { statusCode: 409 });
+  await matches.updateStatus(id, "live");
+  await dots.simulateMatchBall(id);
+  await matches.updateStatus(id, "completed");
+  await assert.rejects(matches.updateStatus(id, "live"), { statusCode: 409 });
+  await assert.rejects(balls.appendBall({ matchId: id, runs: 1 }), { statusCode: 409 });
+  assert.equal((await matches.requireMatch(id)).currentSeq, 1);
+});
+
+test("extras, wickets and the run rate agree with every delivery", async () => {
+  const matchId = "extras";
+  await new DemoService(() => 0.88).simulateMatchBall(await liveMatch(matchId));
+  const first = await matches.getScoreboard(matchId);
+  assert.equal(first.current?.overs, "0.0");
+  assert.equal(first.current?.runRate, 0);
+  assert.equal(first.current?.totalRuns, 1);
+  const deliveries = [
+    { deliveryType: "no_ball", runs: 5, batterRuns: 4 },
+    { deliveryType: "bye", runs: 2 },
+    { deliveryType: "leg_bye", runs: 1 },
+    { runs: 0, isWicket: true, wicketType: "bowled" },
+    { runs: 4 },
+    { runs: 0 },
+    { runs: 1 },
+    { runs: 2 },
+  ] as const;
+  const expected = [
+    [6, 0, 0, "0.0", 0, 2],
+    [8, 0, 1, "0.1", 48, 4],
+    [9, 0, 2, "0.2", 27, 5],
+    [9, 1, 3, "0.3", 18, 5],
+    [13, 1, 4, "0.4", 19.5, 5],
+    [13, 1, 5, "0.5", 15.6, 5],
+    [14, 1, 6, "1.0", 14, 5],
+    [16, 1, 7, "1.1", 13.71, 5],
+  ];
+  for (const [i, delivery] of deliveries.entries()) {
+    await balls.appendBall({ matchId, ...delivery });
+    const board = await matches.getScoreboard(matchId);
+    assert.equal(board.currentSeq, i + 2);
+    const score = board.current;
+    assert.ok(score);
+    assert.deepEqual(
+      [
+        score.totalRuns,
+        score.totalWickets,
+        score.legalBalls,
+        score.overs,
+        score.runRate,
+        score.extras,
+      ],
+      expected[i],
+    );
+  }
+  await assert.rejects(balls.appendBall({ matchId, runs: 0, deliveryType: "wide" }), {
+    statusCode: 400,
+  });
+});
+
+async function liveMatch(id: string) {
+  await matches.createMatch({ ...fixture, id, status: "live" });
+  return id;
+}
+
+test("a failed transaction leaves no gaps or stale totals under concurrent writes", async () => {
+  const matchId = await liveMatch("concurrent");
+  await dots.simulateMatchBall(matchId);
+  await assert.rejects(
+    db.transaction(async (tx) => {
+      await balls.appendBall({ matchId, runs: 6 }, tx);
+      throw new Error("rollback");
+    }),
+    /rollback/,
+  );
+  await Promise.all(Array.from({ length: 18 }, () => balls.appendBall({ matchId, runs: 1 })));
+  const board = await matches.getScoreboard(matchId);
+  assert.equal(board.currentSeq, 19);
+  assert.equal(board.current?.totalRuns, 18);
+  assert.equal(board.current?.overs, "3.1");
+  const replay = await balls.listSince(matchId, { since: 1 });
+  assert.deepEqual(
+    replay.map((b) => b.seq),
+    Array.from({ length: 18 }, (_, i) => i + 2),
+  );
+  assert.equal(
+    replay.reduce((sum, b) => sum + b.runs, 0),
+    18,
+  );
+});
+
+test("ten wickets end the innings and set a chase target", async () => {
+  const matchId = await liveMatch("all-out");
+  const wickets = new DemoService(() => 0.99);
+  for (let n = 1; n <= 10; n++) {
+    const ball = await wickets.simulateMatchBall(matchId);
+    assert.equal(ball.totalWickets, n);
+    assert.equal(ball.inningsCompleted, n === 10);
+  }
+  const board = await matches.getScoreboard(matchId);
+  assert.equal(board.currentInnings, 2);
+  assert.equal(board.current?.targetRuns, 1);
+});
+
+test("simulation uses fallback rosters for inherited property names", async () => {
+  const id = "inherited";
+  await matches.createMatch({
+    ...fixture,
+    id,
+    status: "live",
+    homeTeam: "constructor",
+    awayTeam: "toString",
+  });
+  const ball = await dots.simulateMatchBall(id);
+  assert.equal(ball.striker, "constructor Batter 1");
+  assert.equal(ball.bowler, "toString Bowler 1");
+});
+
+test("unsupported formats fail before a delivery is recorded", async () => {
+  const id = "long-format";
+  await assert.rejects(matches.createMatch({ ...fixture, id, totalInnings: 3 }), {
+    code: "INVALID_MATCH",
+  });
+  await liveMatch(id);
+  await pool.query("UPDATE matches SET total_innings = 4 WHERE id = $1", [id]);
+  await assert.rejects(dots.simulateMatchBall(id), { code: "UNSUPPORTED_FORMAT" });
+  assert.equal((await matches.requireMatch(id)).currentSeq, 0);
+});
+
+test("replay has a hard default budget and a gapless continuation", async () => {
+  const matchId = await liveMatch("long-history");
+  await pool.query(
+    "INSERT INTO innings (match_id, innings_number, batting_team, bowling_team) VALUES ($1, 1, 'A', 'B')",
+    [matchId],
+  );
+  await pool.query(
+    `INSERT INTO balls (match_id, innings_id, innings_number, seq, over_number, ball_in_over)
+     SELECT match_id, id, 1, n, (n-1)/6, 1+(n-1)%6
+     FROM innings, generate_series(1,5001) n WHERE match_id = $1`,
+    [matchId],
+  );
+  await pool.query("UPDATE matches SET current_seq = 5001 WHERE id = $1", [matchId]);
+  const first = await balls.replayPage(matchId);
+  assert.equal(first.balls.length, 5000);
+  assert.equal(first.nextSince, 5000);
+  const last = await balls.replayPage(matchId, {
+    since: first.nextSince,
+    sinceId: first.balls.at(-1)!.id,
+  });
+  assert.deepEqual(
+    last.balls.map((b) => b.seq),
+    [5001],
+  );
+  assert.equal(last.nextSince, undefined);
+  await assert.rejects(balls.replayPage(matchId, { limit: 5001 }), { code: "INVALID_LIMIT" });
+});
+
+test("the demo reset and simulator reject overlaps in either order", async (t) => {
+  await matches.ensureDemoMatch();
+  t.after(async () => {
+    await pool.query("DELETE FROM matches WHERE id = 'demo'");
+  });
+  const lock = "SELECT pg_try_advisory_xact_lock(71432, hashtext('demo')) AS acquired";
+  const seed = await pool.connect();
+  try {
+    await seed.query("BEGIN");
+    assert.equal((await seed.query(lock)).rows[0].acquired, true);
+    await assert.rejects(dots.simulateMatchBall("demo"), { code: "DEMO_BUSY" });
+    await seed.query("ROLLBACK");
+
+    // Block the delivery on its row lock, then try to reset while it is in flight.
+    await seed.query("BEGIN");
+    await seed.query("SELECT id FROM matches WHERE id = 'demo' FOR UPDATE");
+    const delivery = dots.simulateMatchBall("demo");
+    try {
+      await t.waitFor(
+        async () => {
+          const blocked = await seed.query(
+            "SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))",
+          );
+          assert.ok(blocked.rows.length);
+        },
+        { timeout: 3000, interval: 10 },
+      );
+      assert.equal((await seed.query(lock)).rows[0].acquired, false);
+    } finally {
+      await seed.query("ROLLBACK");
+      await delivery;
+    }
+  } finally {
+    await seed.query("ROLLBACK");
+    seed.release();
+  }
+});
+
+test("demo restarts preserve replay across the over limit and a successful chase", async (t) => {
+  t.after(async () => {
+    await pool.query("DELETE FROM matches WHERE id = 'demo'");
+  });
+  await matches.createMatch({ ...fixture, id: "demo", status: "live", oversPerInnings: 1 });
+  for (let n = 0; n < 6; n++) await dots.simulateMatchBall("demo");
+  const chase = await matches.getScoreboard("demo");
+  assert.equal(chase.currentInnings, 2);
+  assert.equal(chase.current?.targetRuns, 1);
+  const winner = await new DemoService(() => 0.4).simulateMatchBall("demo");
+  assert.equal(winner.matchCompleted, true);
+  assert.equal((await matches.requireMatch("demo")).status, "completed");
+  await dots.simulateMatchBall("demo");
+  const board = await matches.getScoreboard("demo");
+  assert.equal(board.cycleStart, 7);
+  assert.equal(board.currentSeq, 8);
+  assert.equal(board.innings.length, 1);
+  assert.equal(board.current?.legalBalls, 1);
+  assert.deepEqual(
+    (await balls.listSince("demo", { since: 5 })).map((b) => b.seq),
+    [6, 7, 8],
+  );
+});
+
+test("HTTP replay, scoreboard and bearer permissions for simulation", async (t) => {
+  const server = app.listen(0, "127.0.0.1");
+  t.after(
+    () =>
+      new Promise<void>((resolve, reject) =>
+        server.close((err) => (err ? reject(err) : resolve())),
+      ),
+  );
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const origin = "http://127.0.0.1:" + address.port;
+  const api = origin + "/api";
+  const match = api + "/matches/" + (await liveMatch("demo"));
+  const simulate = (token?: string) =>
+    fetch(match + "/simulate", {
+      method: "POST",
+      headers: token ? { Authorization: "Bearer " + token } : {},
+    });
+  // Empty POSTs reach tRPC, but the adapter must still reject non-JSON payloads.
+  assert.equal((await simulate()).status, 401);
+  const unsupported = await fetch(match + "/simulate", { method: "POST", body: "text" });
+  assert.equal(unsupported.status, 415);
+  const postAuth = (path: string, body: string) =>
+    fetch(api + "/auth/" + path, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:8000").origin,
+      },
+      body,
+    });
+  const credentials = { email: randomUUID() + "@example.com", password: randomUUID() };
+  const malformed = await postAuth("signup", "{");
+  assert.equal(malformed.status, 400);
+  assert.deepEqual(await malformed.json(), { error: "Malformed JSON body" });
+  const signup = await postAuth("signup", JSON.stringify({ ...credentials, name: "Test Fan" }));
+  assert.equal(signup.status, 201);
+  const fan = (await signup.json()) as { token: string; user: { id: string } };
+  assert.ok(fan.token);
+  const login = await postAuth("login", JSON.stringify(credentials));
+  assert.equal(login.status, 200);
+  assert.equal(((await login.json()) as { user: { id: string } }).user.id, fan.user.id);
+  // This goes through Better Auth's catch-all, which must receive the original stream.
+  const nativeLogin = await postAuth("sign-in/email", JSON.stringify(credentials));
+  assert.equal(nativeLogin.status, 200);
+  assert.equal(((await nativeLogin.json()) as { user: { id: string } }).user.id, fan.user.id);
+  assert.equal((await simulate(fan.token)).status, 403);
+  assert.deepEqual(await (await fetch(match + "/balls?since=0")).json(), { balls: [] });
+  await db.update(user).set({ role: "admin" }).where(eq(user.id, fan.user.id));
+  const simulateViaTrpc = (matchId: string) =>
+    fetch(origin + "/trpc/matches.simulate", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + fan.token, "Content-Type": "application/json" },
+      body: JSON.stringify({ matchId }),
+    });
+  await t.test("admins cannot simulate non-demo live matches via REST or tRPC", async () => {
+    for (const totalInnings of [1, 2]) {
+      const id = "live-" + totalInnings;
+      await matches.createMatch({ ...fixture, id, status: "live", totalInnings });
+      const before = await matches.getScoreboard(id);
+      const rejected = await fetch(api + "/matches/" + id + "/simulate", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + fan.token },
+      });
+      assert.equal(rejected.status, 403);
+      assert.equal((await simulateViaTrpc(id)).status, 403);
+      assert.deepEqual(await matches.getScoreboard(id), before);
+      assert.deepEqual(await balls.listSince(id), []);
+    }
+    assert.equal((await matches.requireMatch("demo")).currentSeq, 0);
+  });
+  for (let seq = 1; seq <= 3; seq++) {
+    const response = await simulate(fan.token);
+    assert.equal(response.status, 200);
+    assert.equal(((await response.json()) as { seq: number }).seq, seq);
+  }
+  const list = (await (await fetch(api + "/matches")).json()) as { id: string }[];
+  assert.ok(list.some((m) => m.id === "demo"));
+  const replay = (await (await fetch(match + "/balls?since=1")).json()) as {
+    balls: { seq: number }[];
+  };
+  assert.deepEqual(
+    replay.balls.map((b) => b.seq),
+    [2, 3],
+  );
+  assert.deepEqual(await (await fetch(match + "/balls?since=3")).json(), { balls: [] });
+  const board = matchModel.scoreboardSchema.parse(
+    await (await fetch(match + "/scoreboard")).json(),
+  );
+  assert.equal(board.currentSeq, 3);
+  const stored = await balls.listSince("demo");
+  assert.equal(
+    board.current?.totalRuns,
+    stored.reduce((n, b) => n + b.runs, 0),
+  );
+  assert.equal(board.current?.legalBalls, stored.filter((b) => b.isLegal).length);
+  const direct = await simulateViaTrpc("demo");
+  assert.equal(direct.status, 200);
+  const result = (await direct.json()) as { result: { data: { seq: number } } };
+  assert.equal(result.result.data.seq, 4);
+  const page = (await (await fetch(match + "/balls?since=0&limit=2")).json()) as {
+    balls: { seq: number; id: string }[];
+    nextSince: number;
+  };
+  assert.equal(page.nextSince, 2);
+  const cursor = match + "/balls?since=" + page.nextSince + "&sinceId=" + page.balls[1]!.id;
+  const continuation = (await (await fetch(cursor)).json()) as { balls: { seq: number }[] };
+  assert.deepEqual(
+    continuation.balls.map((b) => b.seq),
+    [3, 4],
+  );
+  assert.equal((await fetch(match + "/balls?limit=5001")).status, 400);
+  assert.equal((await fetch(match + "/balls?since=2&sinceId=bad")).status, 400);
+
+  // A local fixture reset may reuse both the match ID and the old cursor's sequence.
+  await pool.query("DELETE FROM matches WHERE id = 'demo'");
+  await liveMatch("demo");
+  for (let n = 0; n < 2; n++) await dots.simulateMatchBall("demo");
+  const reset = { balls: [], resetRequired: true };
+  assert.deepEqual(await (await fetch(cursor)).json(), reset);
+  assert.deepEqual(await (await fetch(match + "/balls?since=4")).json(), reset);
+  await dots.simulateMatchBall("demo");
+  assert.deepEqual(await (await fetch(cursor)).json(), reset);
+  const rebuilt = await balls.listSince("demo");
+  assert.deepEqual(
+    rebuilt.map((b) => b.seq),
+    [1, 2, 3],
+  );
+  assert.notEqual(rebuilt[1]!.id, page.balls[1]!.id);
+  assert.equal((await fetch(match + "/balls?since=-1")).status, 400);
+  assert.equal((await fetch(api + "/matches/missing/scoreboard")).status, 404);
+});

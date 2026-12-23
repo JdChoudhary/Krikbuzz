@@ -1,3 +1,31 @@
+# Krikbuzz Live match feed
+
+The [match API](ARCHITECTURE.md) serves scoreboards and ordered delivery history.
+For local setup, install dependencies with `pnpm install --frozen-lockfile`. Set
+`DATABASE_URL` to a disposable PostgreSQL database, `BETTER_AUTH_SECRET` to a
+random secret and `BETTER_AUTH_URL` to your local auth origin in the root `.env`.
+
+Before running the API, follow the [database release checklist](packages/database/README.md).
+The checked-in migration history alone contains only auth tables.
+
+For replay pagination and reset recovery, see [Resuming HTTP replay](ARCHITECTURE.md#resuming-http-replay). Save the sequence and delivery UUID together so a reconnect can detect a local demo reset.
+
+## Match feed tests
+
+From the repository root, generate and review the cricket SQL if missing.
+Run the integration tests with a development database role that can create schemas.
+
+```sh
+pnpm --filter @repo/database db:generate
+pnpm --filter @repo/api exec tsc -p test/tsconfig.json
+pnpm --filter @repo/api test:feed
+```
+
+The suite applies the local migrations in a randomly named schema, starts the API
+on loopback for bearer-authenticated requests and drops the test schema on exit.
+Only the reserved `demo` match accepts admin simulation requests. Automatic scheduling and
+WebSocket broadcasting are separate from this API.
+
 # Turborepo starter
 
 This Turborepo starter is maintained by the Turborepo core team.

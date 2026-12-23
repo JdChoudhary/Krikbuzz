@@ -6,9 +6,12 @@
     "start": "node dist/index.js",
     "dev": "dotenv -e ../../.env -- tsx watch ./src/index.ts",
     "build": "tsup",
-    "lint": "eslint src/*"
+    "lint": "eslint src/*",
+    "test:feed": "dotenv -e ../../.env -- tsx --test test/live-feed.test.ts"
   },
   "devDependencies": {
+    "@repo/database": "workspace:*",
+    "@repo/services": "workspace:*",
     "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@swc/core": "^1.15.8",
