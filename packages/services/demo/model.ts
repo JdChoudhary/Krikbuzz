@@ -60,7 +60,7 @@ export interface TeamRoster {
 }
 
 export function rosterFor(teamName: string): TeamRoster {
-  if (teamName in DEMO_TEAMS) {
+  if (Object.hasOwn(DEMO_TEAMS, teamName)) {
     return DEMO_TEAMS[teamName as keyof typeof DEMO_TEAMS];
   }
   const safeName = teamName.trim() || "Team";

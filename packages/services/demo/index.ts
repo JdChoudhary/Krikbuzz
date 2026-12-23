@@ -20,6 +20,16 @@ export class DemoService {
   async simulateMatchBall(matchId: string): Promise<SimulatedBall> {
     return db.transaction(async (tx) => {
       if (matchId === DEMO_MATCH_ID) {
+        // The fixture loader takes the exclusive form of this lock before replacing history.
+        // Simulators may share it because the match row serializes their actual writes.
+        const [lock] = await tx
+          .select({
+            acquired: sql<boolean>`pg_try_advisory_xact_lock_shared(71432, hashtext(${matchId}))`,
+          })
+          .from(sql`(values (1)) as one(n)`);
+        if (!lock?.acquired) {
+          throw new ServiceError("Demo reset in progress", 409, "DEMO_BUSY");
+        }
         await tx
           .insert(matches)
           .values({
@@ -35,6 +45,9 @@ export class DemoService {
       }
       const [stored] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
       if (!stored) throw new ServiceError("Match not found", 404, "MATCH_NOT_FOUND");
+      if (stored.totalInnings !== 1 && stored.totalInnings !== 2) {
+        throw new ServiceError("Simulation supports one or two innings", 409, "UNSUPPORTED_FORMAT");
+      }
       let match = stored;
       if (match.status !== "live") {
         if (matchId !== DEMO_MATCH_ID)

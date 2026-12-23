@@ -33,7 +33,7 @@ export const createMatchInputSchema = z
     homeTeam: z.string().trim().min(1).max(60),
     awayTeam: z.string().trim().min(1).max(60),
     oversPerInnings: z.number().int().min(1).max(50).default(DEFAULT_OVERS_PER_INNINGS),
-    totalInnings: z.number().int().min(1).max(4).default(DEFAULT_TOTAL_INNINGS),
+    totalInnings: z.number().int().min(1).max(2).default(DEFAULT_TOTAL_INNINGS),
     status: matchStatusSchema.default("upcoming"),
   })
   .refine((m) => m.homeTeam.toLowerCase() !== m.awayTeam.toLowerCase(), {
