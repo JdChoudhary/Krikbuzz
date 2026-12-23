@@ -7,3 +7,4 @@ export * from "./models/prediction";
 export * from "./models/chat";
 export * from "./models/ai";
 export * from "./models/push";
+export * from "./models/outbox";
