@@ -1,10 +1,12 @@
-import { integer, pgTable, text, timestamp, index } from "drizzle-orm/pg-core";
+import { boolean, integer, pgTable, text, timestamp, index } from "drizzle-orm/pg-core";
 
 import { matchStatusEnum } from "./enums";
 
 export const matches = pgTable(
   "matches",
   {
+    /** Only the fixture loader may replace a match marked as seed-owned. */
+    seedOwned: boolean("seed_owned").default(false).notNull(),
     cycleStart: integer("cycle_start").default(0).notNull(),
     id: text("id").primaryKey(),
     title: text("title").notNull(),

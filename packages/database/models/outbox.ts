@@ -9,7 +9,7 @@ export const outbox = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     matchId: text("match_id")
       .notNull()
-      .references(() => matches.id, { onDelete: "cascade" }),
+      .references(() => matches.id, { onDelete: "restrict" }),
     destination: text("destination", { enum: ["broadcast", "job"] }).notNull(),
     payload: jsonb("payload").notNull(),
     attempts: integer("attempts").notNull().default(0),

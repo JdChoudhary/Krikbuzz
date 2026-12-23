@@ -6,10 +6,11 @@ import db, {
   innings,
   matchUserStats,
   matches,
+  outbox,
   predictions,
   user,
 } from "./index";
-import { eq } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 const DEMO_MATCH_ID = "demo";
 const NOW = Date.now();
@@ -88,12 +89,28 @@ function commentaryFor(ball: SeedBall): string {
   return `Over ${overBall}: ${ball.bowler} to ${ball.striker}, ${ball.runs} run${ball.runs === 1 ? "" : "s"}.`;
 }
 
-async function seedDemo() {
-  // Reset only the demo match. Cascades remove its innings, balls, predictions,
-  // chat messages, AI rows, and leaderboard stats. Other matches and users stay.
-  await db.delete(matches).where(eq(matches.id, DEMO_MATCH_ID));
+type SeedTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-  await db
+async function seedDemo(tx: SeedTransaction) {
+  // Same lock as the simulator, including when the demo row does not exist yet.
+  const [lock] = await tx
+    .select({ acquired: sql<boolean>`pg_try_advisory_xact_lock(71432, hashtext(${DEMO_MATCH_ID}))` })
+    .from(sql`(values (1)) as one(n)`);
+  if (!lock?.acquired) throw new Error("The demo is busy. Stop the simulator and retry.");
+
+  const [previous] = await tx
+    .select({ seedOwned: matches.seedOwned })
+    .from(matches)
+    .where(eq(matches.id, DEMO_MATCH_ID))
+    .for("update");
+  if (previous && !previous.seedOwned) {
+    throw new Error("Refusing to replace a demo match that is not owned by this seed.");
+  }
+  const [pending] = await tx.select({ id: outbox.id }).from(outbox)
+    .where(eq(outbox.matchId, DEMO_MATCH_ID)).limit(1);
+  if (pending) throw new Error("Wait for pending demo events to be acknowledged before seeding.");
+
+  await tx
     .insert(user)
     .values(
       DEMO_USERS.map((demoUser) => ({
@@ -106,12 +123,24 @@ async function seedDemo() {
     )
     .onConflictDoNothing();
 
+  const identities = await tx.select({ id: user.id, email: user.email }).from(user)
+    .where(inArray(user.id, DEMO_USERS.map(fan => fan.id)))
+    .for("share");
+  for (const fan of DEMO_USERS) {
+    if (!identities.some(row => row.id === fan.id && row.email === fan.email)) {
+      throw new Error(`Demo user identity conflict for ${fan.id}. Existing accounts were left unchanged.`);
+    }
+  }
+
+  if (previous) await tx.delete(matches).where(eq(matches.id, DEMO_MATCH_ID));
+
   const totalRuns = SEED_BALLS.reduce((sum, ball) => sum + ball.runs, 0);
   const totalWickets = SEED_BALLS.filter((ball) => ball.isWicket).length;
   const legalBalls = SEED_BALLS.length;
 
-  await db.insert(matches).values({
+  await tx.insert(matches).values({
     id: DEMO_MATCH_ID,
+    seedOwned: true,
     title: "India vs Australia — Live Demo",
     venue: "Demo Stadium",
     homeTeam: "India",
@@ -124,7 +153,7 @@ async function seedDemo() {
     startedAt: new Date(NOW - 15 * 60_000),
   });
 
-  const [firstInnings] = await db
+  const [firstInnings] = await tx
     .insert(innings)
     .values({
       matchId: DEMO_MATCH_ID,
@@ -145,7 +174,7 @@ async function seedDemo() {
     throw new Error("Could not create demo innings");
   }
 
-  const insertedBalls = await db
+  const insertedBalls = await tx
     .insert(balls)
     .values(
       SEED_BALLS.map((ball, index) => ({
@@ -178,10 +207,10 @@ async function seedDemo() {
     status: "ready" as const,
     model: "template",
   }));
-  await db.insert(ballCommentary).values(commentaryRows);
+  await tx.insert(ballCommentary).values(commentaryRows);
 
   const scoredAt = new Date(NOW - 2 * 60_000);
-  await db.insert(predictions).values(
+  await tx.insert(predictions).values(
     SEED_PREDICTIONS.map((prediction) => ({
       matchId: DEMO_MATCH_ID,
       userId: prediction.userId,
@@ -198,7 +227,7 @@ async function seedDemo() {
     const scored = SEED_PREDICTIONS.filter(
       (prediction) => prediction.userId === demoUser.id && prediction.scored,
     );
-    await db.insert(matchUserStats).values({
+    await tx.insert(matchUserStats).values({
       matchId: DEMO_MATCH_ID,
       userId: demoUser.id,
       totalPoints: scored.reduce((sum, prediction) => sum + prediction.points, 0),
@@ -208,7 +237,7 @@ async function seedDemo() {
     });
   }
 
-  await db.insert(chatMessages).values(
+  await tx.insert(chatMessages).values(
     SEED_CHAT.map((message) => ({
       matchId: DEMO_MATCH_ID,
       userId: message.userId,
@@ -227,7 +256,7 @@ async function seedDemo() {
   const topScorer = [...batterTotals.entries()].sort((a, b) => b[1] - a[1])[0]!;
   const overs = `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
 
-  await db.insert(askQueries).values([
+  await tx.insert(askQueries).values([
     {
       matchId: DEMO_MATCH_ID,
       userId: "demo-fan-1",
@@ -244,12 +273,11 @@ async function seedDemo() {
     },
   ]);
 
-  console.log(
-    `Seeded demo match "${DEMO_MATCH_ID}": ${SEED_BALLS.length} balls, ${SEED_PREDICTIONS.length} predictions, ${SEED_CHAT.length} chat messages, ${commentaryRows.length} commentary rows, 2 ask queries.`,
-  );
+  return `Seeded demo match "${DEMO_MATCH_ID}": ${SEED_BALLS.length} balls, ${SEED_PREDICTIONS.length} predictions, ${SEED_CHAT.length} chat messages, ${commentaryRows.length} commentary rows, 2 ask queries.`;
 }
 
-seedDemo()
+db.transaction(seedDemo)
+  .then(message => console.log(message))
   .catch((error) => {
     console.error("Demo seed failed:", error);
     process.exitCode = 1;
