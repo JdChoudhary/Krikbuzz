@@ -507,6 +507,25 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
+  packages/queue:
+    dependencies:
+      '@repo/database':
+        specifier: workspace:*
+        version: link:../database
+      '@repo/realtime':
+        specifier: workspace:*
+        version: link:../realtime
+    devDependencies:
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@types/node':
+        specifier: ^22.15.3
+        version: 22.15.3
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   packages/realtime:
     dependencies:
       zod:
@@ -550,6 +569,9 @@ importers:
       '@repo/logger':
         specifier: workspace:*
         version: link:../logger
+      '@repo/realtime':
+        specifier: workspace:*
+        version: link:../realtime
       zod:
         specifier: ^4.3.5
         version: 4.3.5

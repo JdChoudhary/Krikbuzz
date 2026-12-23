@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, gt, sql } from "@repo/database";
-import db, { balls, innings, matches } from "@repo/database";
+import { ballEvent } from "@repo/realtime";
+import db, { balls, innings, matches, outbox } from "@repo/database";
 import { ServiceError } from "../errors";
 import { BALLS_PER_OVER } from "../match/model";
 import {
@@ -140,6 +141,13 @@ export class BallService {
         updatedAt: new Date(),
       })
       .where(eq(innings.id, currentInnings.id));
+
+    // Never publish before commit or let a failed Redis connection block scoring.
+    await tx.insert(outbox).values({
+      matchId: match.id,
+      destination: "broadcast",
+      payload: ballEvent(ball!),
+    });
 
     return {
       ball: ball!,

@@ -12,7 +12,8 @@
   "dependencies": {
     "@repo/logger": "workspace:*",
     "zod": "^4.3.5",
-    "@repo/database": "workspace:*"
+    "@repo/database": "workspace:*",
+    "@repo/realtime": "workspace:*"
   },
   "main": "./index.ts",
   "types": "./index.ts",

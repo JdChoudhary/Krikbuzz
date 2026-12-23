@@ -114,6 +114,12 @@ test("extras, wickets and the run rate agree with every delivery", async () => {
   });
 });
 
+async function clearDemoFixture() {
+  // These synthetic events have no publisher in the isolated API suite.
+  await pool.query("DELETE FROM outbox_events WHERE match_id = 'demo'");
+  await pool.query("DELETE FROM matches WHERE id = 'demo'");
+}
+
 async function liveMatch(id: string) {
   await matches.createMatch({ ...fixture, id, status: "live" });
   return id;
@@ -130,6 +136,17 @@ test("a failed transaction leaves no gaps or stale totals under concurrent write
     /rollback/,
   );
   await Promise.all(Array.from({ length: 18 }, () => balls.appendBall({ matchId, runs: 1 })));
+  const pending = await pool.query(
+    "SELECT payload FROM outbox_events WHERE match_id = $1 ORDER BY (payload->>'seq')::int",
+    [matchId],
+  );
+  assert.deepEqual(
+    pending.rows.map(({ payload }) => payload.seq),
+    Array.from({ length: 19 }, (_, i) => i + 1),
+  );
+  assert.ok(
+    pending.rows.every(({ payload }) => payload.type === "ball" && payload.matchId === matchId),
+  );
   const board = await matches.getScoreboard(matchId);
   assert.equal(board.currentSeq, 19);
   assert.equal(board.current?.totalRuns, 18);
@@ -214,7 +231,7 @@ test("replay has a hard default budget and a gapless continuation", async () => 
 test("the demo reset and simulator reject overlaps in either order", async (t) => {
   await matches.ensureDemoMatch();
   t.after(async () => {
-    await pool.query("DELETE FROM matches WHERE id = 'demo'");
+    await clearDemoFixture();
   });
   const lock = "SELECT pg_try_advisory_xact_lock(71432, hashtext('demo')) AS acquired";
   const seed = await pool.connect();
@@ -251,7 +268,7 @@ test("the demo reset and simulator reject overlaps in either order", async (t) =
 
 test("demo restarts preserve replay across the over limit and a successful chase", async (t) => {
   t.after(async () => {
-    await pool.query("DELETE FROM matches WHERE id = 'demo'");
+    await clearDemoFixture();
   });
   await matches.createMatch({ ...fixture, id: "demo", status: "live", oversPerInnings: 1 });
   for (let n = 0; n < 6; n++) await dots.simulateMatchBall("demo");
@@ -389,7 +406,7 @@ test("HTTP replay, scoreboard and bearer permissions for simulation", async (t) 
   assert.equal((await fetch(match + "/balls?since=2&sinceId=bad")).status, 400);
 
   // A local fixture reset may reuse both the match ID and the old cursor's sequence.
-  await pool.query("DELETE FROM matches WHERE id = 'demo'");
+  await clearDemoFixture();
   await liveMatch("demo");
   for (let n = 0; n < 2; n++) await dots.simulateMatchBall("demo");
   const reset = { balls: [], resetRequired: true };
