@@ -32,6 +32,10 @@ export const innings = pgTable(
       .notNull(),
   },
   (table) => [
+    uniqueIndex("innings_match_id_uidx").on(table.matchId, table.id),
+    uniqueIndex("innings_delivery_owner_uidx").on(
+      table.matchId, table.cycleStart, table.inningsNumber, table.id,
+    ),
     uniqueIndex("innings_match_number_uidx").on(
       table.matchId,
       table.cycleStart,

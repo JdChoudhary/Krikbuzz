@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  foreignKey,
   index,
   jsonb,
   pgTable,
@@ -21,9 +22,7 @@ export const ballCommentary = pgTable(
   "ball_commentary",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    ballId: uuid("ball_id")
-      .notNull()
-      .references(() => balls.id, { onDelete: "cascade" }),
+    ballId: uuid("ball_id").notNull(),
     matchId: text("match_id")
       .notNull()
       .references(() => matches.id, { onDelete: "cascade" }),
@@ -38,6 +37,11 @@ export const ballCommentary = pgTable(
       .notNull(),
   },
   (table) => [
+    foreignKey({
+      name: "commentary_ball_owner_fk",
+      columns: [table.matchId, table.ballId],
+      foreignColumns: [balls.matchId, balls.id],
+    }).onDelete("cascade"),
     uniqueIndex("ball_commentary_ball_uidx").on(table.ballId),
     index("ball_commentary_match_idx").on(table.matchId),
   ],
@@ -54,9 +58,7 @@ export const inningsSummaries = pgTable(
     matchId: text("match_id")
       .notNull()
       .references(() => matches.id, { onDelete: "cascade" }),
-    inningsId: uuid("innings_id")
-      .notNull()
-      .references(() => innings.id, { onDelete: "cascade" }),
+    inningsId: uuid("innings_id").notNull(),
     summary: text("summary"),
     highlights: jsonb("highlights")
       .$type<string[]>()
@@ -72,6 +74,11 @@ export const inningsSummaries = pgTable(
       .notNull(),
   },
   (table) => [
+    foreignKey({
+      name: "summary_innings_owner_fk",
+      columns: [table.matchId, table.inningsId],
+      foreignColumns: [innings.matchId, innings.id],
+    }).onDelete("cascade"),
     uniqueIndex("innings_summaries_innings_uidx").on(table.inningsId),
     index("innings_summaries_match_idx").on(table.matchId),
   ],

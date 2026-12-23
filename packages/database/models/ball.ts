@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  foreignKey,
   index,
   integer,
   pgTable,
@@ -23,9 +24,7 @@ export const balls = pgTable(
     matchId: text("match_id")
       .notNull()
       .references(() => matches.id, { onDelete: "cascade" }),
-    inningsId: uuid("innings_id")
-      .notNull()
-      .references(() => innings.id, { onDelete: "cascade" }),
+    inningsId: uuid("innings_id").notNull(),
     /** Global, strictly increasing sequence per match. Used by WebSocket replay. */
     seq: integer("seq").notNull(),
     /** 1-based innings number copied here for fast filtering. */
@@ -51,6 +50,12 @@ export const balls = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
+    foreignKey({
+      name: "balls_innings_owner_fk",
+      columns: [table.matchId, table.cycleStart, table.inningsNumber, table.inningsId],
+      foreignColumns: [innings.matchId, innings.cycleStart, innings.inningsNumber, innings.id],
+    }).onDelete("cascade"),
+    uniqueIndex("balls_match_id_uidx").on(table.matchId, table.id),
     uniqueIndex("balls_match_seq_uidx").on(table.matchId, table.seq),
     index("balls_match_innings_over_idx").on(
       table.matchId,
@@ -67,7 +72,11 @@ export const balls = pgTable(
     ),
     check(
       "balls_valid_position",
-      sql`${table.seq} > ${table.cycleStart} AND ${table.inningsNumber} > 0 AND ${table.overNumber} >= 0 AND ${table.ballInOver} BETWEEN 0 AND 6`,
+      sql`${table.seq} > ${table.cycleStart} AND ${table.inningsNumber} > 0 AND ${table.overNumber} >= 0 AND ${table.ballInOver} BETWEEN (CASE WHEN ${table.isLegal} THEN 1 ELSE 0 END) AND 6`,
+    ),
+    check(
+      "balls_valid_legality",
+      sql`${table.isLegal} = (${table.deliveryType} IN ('legal','bye','leg_bye'))`,
     ),
     check(
       "balls_valid_runs",
