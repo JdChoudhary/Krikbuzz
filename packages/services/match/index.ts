@@ -1,19 +1,24 @@
-import defaultDb, { and, asc, desc, eq, matches, sql } from "@repo/database";
+import defaultDb, { and, asc, desc, eq, innings, matches, sql } from "@repo/database";
 import type { z } from "zod";
 
 import { ServiceError } from "../errors";
 import {
   DEMO_MATCH_ID,
+  calculateRunRate,
   createMatchInputSchema,
+  formatOvers,
   matchStatusSchema,
   type CreateMatchInput,
+  type InningsSummary,
   type LifecycleStatus,
   type MatchStatus,
   type NewMatch,
+  type Scoreboard,
 } from "./model";
 
 type Database = typeof defaultDb;
 type MatchRow = typeof matches.$inferSelect;
+type InningsRow = typeof innings.$inferSelect;
 
 /** The only legal lifecycle: upcoming -> live -> completed. */
 const PREVIOUS_STATUS: Record<LifecycleStatus, MatchStatus> = {
@@ -56,6 +61,23 @@ function toInsertValues(match: NewMatch) {
     totalInnings: match.totalInnings,
     startedAt: match.status === "upcoming" ? null : sql`now()`,
     completedAt: match.status === "completed" ? sql`now()` : null,
+  };
+}
+
+function toInningsSummary(row: InningsRow): InningsSummary {
+  return {
+    id: row.id,
+    inningsNumber: row.inningsNumber,
+    battingTeam: row.battingTeam,
+    bowlingTeam: row.bowlingTeam,
+    totalRuns: row.totalRuns,
+    totalWickets: row.totalWickets,
+    legalBalls: row.legalBalls,
+    overs: formatOvers(row.legalBalls),
+    runRate: calculateRunRate(row.totalRuns, row.legalBalls),
+    extras: row.extras,
+    targetRuns: row.targetRuns,
+    status: row.status,
   };
 }
 
@@ -137,5 +159,39 @@ export class MatchService {
       409,
       "INVALID_TRANSITION",
     );
+  }
+
+  /**
+   * One statement, so the match row (including currentSeq) and its innings counters come
+   * from the same snapshot. Two separate queries could straddle a ball being written and
+   * return a scoreboard that disagrees with currentSeq.
+   */
+  async getScoreboard(matchId: string): Promise<Scoreboard> {
+    const rows = await this.db
+      .select({ match: matches, innings })
+      .from(matches)
+      .leftJoin(
+        innings,
+        and(eq(innings.matchId, matches.id), eq(innings.cycleStart, matches.cycleStart)),
+      )
+      .where(eq(matches.id, matchId))
+      .orderBy(asc(innings.inningsNumber));
+
+    const match = rows[0]?.match;
+    if (!match) throw new ServiceError(`Match ${matchId} not found`, 404, "MATCH_NOT_FOUND");
+
+    const summaries = rows.flatMap((row) => (row.innings ? [toInningsSummary(row.innings)] : []));
+    return {
+      matchId: match.id,
+      title: match.title,
+      status: match.status,
+      currentInnings: match.currentInnings,
+      totalInnings: match.totalInnings,
+      oversPerInnings: match.oversPerInnings,
+      currentSeq: match.currentSeq,
+      cycleStart: match.cycleStart,
+      innings: summaries,
+      current: summaries.find((s) => s.inningsNumber === match.currentInnings) ?? null,
+    };
   }
 }

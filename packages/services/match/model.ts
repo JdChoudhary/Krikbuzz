@@ -43,3 +43,53 @@ export const createMatchInputSchema = z
 
 export type CreateMatchInput = z.input<typeof createMatchInputSchema>;
 export type NewMatch = z.output<typeof createMatchInputSchema>;
+
+/**
+ * Output schemas double as the `.output()` for trpc-to-openapi procedures, and the
+ * TypeScript types below are inferred from them, so the contract and the types
+ * cannot drift apart.
+ */
+export const inningsSummarySchema = z.object({
+  id: z.string(),
+  inningsNumber: z.number().int(),
+  battingTeam: z.string(),
+  bowlingTeam: z.string(),
+  totalRuns: z.number().int(),
+  totalWickets: z.number().int(),
+  legalBalls: z.number().int(),
+  overs: z.string(),
+  runRate: z.number(),
+  extras: z.number().int(),
+  targetRuns: z.number().int().nullable(),
+  status: z.enum(INNINGS_STATUSES),
+});
+export type InningsSummary = z.infer<typeof inningsSummarySchema>;
+
+export const scoreboardSchema = z.object({
+  matchId: z.string(),
+  title: z.string(),
+  status: matchStatusSchema,
+  currentInnings: z.number().int(),
+  totalInnings: z.number().int(),
+  oversPerInnings: z.number().int(),
+  cycleStart: z.number().int(),
+  currentSeq: z.number().int(),
+  innings: z.array(inningsSummarySchema),
+  current: inningsSummarySchema.nullable(),
+});
+export type Scoreboard = z.infer<typeof scoreboardSchema>;
+
+/** 22 legal balls -> "3.4". Only legal deliveries count towards overs. */
+export function formatOvers(legalBalls: number): string {
+  const balls = Math.max(0, Math.trunc(legalBalls));
+  return `${Math.floor(balls / BALLS_PER_OVER)}.${balls % BALLS_PER_OVER}`;
+}
+
+/**
+ * Runs per over, rounded half-up to 2 decimals. Rounds on a scaled number instead of
+ * `toFixed`, which mis-rounds binary-fraction edge cases such as 1.005.
+ */
+export function calculateRunRate(runs: number, legalBalls: number): number {
+  if (legalBalls <= 0) return 0;
+  return Math.round((runs * BALLS_PER_OVER * 100) / legalBalls) / 100;
+}
