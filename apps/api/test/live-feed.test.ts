@@ -228,11 +228,23 @@ test("replay has a hard default budget and a gapless continuation", async () => 
   await assert.rejects(balls.replayPage(matchId, { limit: 5001 }), { code: "INVALID_LIMIT" });
 });
 
+test("simulator replicas bootstrap an empty demo once and respect an admin delivery", async (t) => {
+  t.after(clearDemoFixture);
+  const first = await Promise.all([dots.tick(), dots.tick()]);
+  assert.equal(first.filter(Boolean).length, 1);
+  assert.equal((await matches.requireMatch("demo")).currentSeq, 1);
+  const admin = await dots.simulateMatchBall("demo");
+  assert.equal(admin.seq, 2);
+  assert.equal(await dots.tick(), null);
+  assert.deepEqual(
+    (await balls.listSince("demo")).map((ball) => ball.seq),
+    [1, 2],
+  );
+});
+
 test("the demo reset and simulator reject overlaps in either order", async (t) => {
   await matches.ensureDemoMatch();
-  t.after(async () => {
-    await clearDemoFixture();
-  });
+  t.after(clearDemoFixture);
   const lock = "SELECT pg_try_advisory_xact_lock(71432, hashtext('demo')) AS acquired";
   const seed = await pool.connect();
   try {
@@ -267,9 +279,7 @@ test("the demo reset and simulator reject overlaps in either order", async (t) =
 });
 
 test("demo restarts preserve replay across the over limit and a successful chase", async (t) => {
-  t.after(async () => {
-    await clearDemoFixture();
-  });
+  t.after(clearDemoFixture);
   await matches.createMatch({ ...fixture, id: "demo", status: "live", oversPerInnings: 1 });
   for (let n = 0; n < 6; n++) await dots.simulateMatchBall("demo");
   const chase = await matches.getScoreboard("demo");

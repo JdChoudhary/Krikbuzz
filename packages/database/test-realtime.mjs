@@ -1,0 +1,232 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { readFileSync, readdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { createServer } from "node:net";
+import { setTimeout as wait } from "node:timers/promises";
+import pg from "pg";
+
+const schema = "krik_test_" + randomUUID().replaceAll("-", "");
+const url = new URL(process.env.DATABASE_URL);
+url.searchParams.set("options", "-c search_path=" + schema);
+const client = new pg.Client({ connectionString: url.href });
+const Redis = createRequire(new URL("../redis/package.json", import.meta.url))("ioredis");
+const observer = new Redis(process.env.REDIS_URL ?? "redis://127.0.0.1:6379", {
+  maxRetriesPerRequest: 1,
+  retryStrategy: () => null,
+});
+let socketError;
+const sockets = [];
+const children = [];
+const query = async (s) => (await client.query(s)).rows;
+
+// Reserve distinct loopback ports so tests cannot attach to existing dev servers.
+const listeners = await Promise.all(
+  Array.from({ length: 3 }, async () => {
+    const server = createServer().listen(0, "127.0.0.1");
+    await once(server, "listening");
+    return server;
+  }),
+);
+const [apiPort, first, second] = listeners.map((s) => s.address().port);
+await Promise.all(listeners.map((s) => new Promise((resolve) => s.close(resolve))));
+const api = "http://127.0.0.1:" + apiPort + "/api";
+
+function run(app, extra = {}) {
+  const child = spawn(process.execPath, ["apps/" + app + "/dist/index.js"], {
+    env: {
+      ...process.env,
+      NODE_ENV: "test",
+      DATABASE_URL: url.href,
+      REDIS_NAMESPACE: schema,
+      PORT: String(apiPort),
+      REALTIME_ORIGIN: "http://127.0.0.1:" + first,
+      ...extra,
+    },
+    windowsHide: true,
+    stdio: "inherit",
+  });
+  children.push(child);
+  return child;
+}
+
+async function stop(child) {
+  if (child.exitCode === null && child.signalCode === null) {
+    const done = once(child, "exit");
+    child.kill();
+    await done;
+  }
+}
+async function until(condition, timeout = 15000) {
+  const start = Date.now();
+  while (!(await condition())) {
+    if (socketError) throw socketError;
+    if (Date.now() - start > timeout) throw new Error("Timeout: " + String(condition));
+    await wait(20);
+  }
+}
+function watch(port, since, matchId = "demo") {
+  const ws = new WebSocket("ws://127.0.0.1:" + port + "/ws?matchId=" + matchId + "&since=" + since);
+  const balls = [];
+  ws.onmessage = (e) => {
+    try {
+      const event = JSON.parse(e.data);
+      assert.equal(event.type, "ball");
+      assert.equal(event.matchId, matchId);
+      assert.equal(event.seq, since + balls.length + 1);
+      balls.push({ seq: event.seq, id: event.id, at: Date.now() });
+    } catch (error) {
+      socketError ??= error;
+    }
+  };
+  const fan = { ws, balls };
+  sockets.push(fan);
+  return fan;
+}
+
+await client.connect();
+await query("CREATE SCHEMA " + schema);
+try {
+  assert.equal((await query("select current_schema() as name"))[0].name, schema);
+  for (const dir of readdirSync("packages/database/drizzle").sort()) {
+    await client.query(readFileSync("packages/database/drizzle/" + dir + "/migration.sql", "utf8"));
+  }
+  assert.ok(
+    (await query("SELECT to_regclass('balls') as name"))[0].name,
+    "Generate cricket migrations before running the realtime test",
+  );
+  const published = new Set();
+  observer.on("message", (_, raw) => published.add(JSON.parse(raw).seq));
+  await observer.subscribe(schema + ":match:demo");
+  await query(
+    "insert into matches(id,title,home_team,away_team,status,overs_per_innings,total_innings) values ('demo','Test','India','Australia','live',1,1)",
+  );
+  for (const port of [first, second]) run("realtime", { REALTIME_PORT: String(port) });
+  run("api");
+  for (const address of [
+    api + "/health",
+    ...[first, second].map((port) => "http://127.0.0.1:" + port + "/ready"),
+  ]) {
+    await until(() =>
+      fetch(address)
+        .then((r) => r.ok)
+        .catch(() => false),
+    );
+  }
+  const invalid = watch(first, -1);
+  await until(() => invalid.ws.readyState === WebSocket.CLOSED);
+  const unknown = watch(second, 0, "missing");
+  await until(() => unknown.ws.readyState === WebSocket.CLOSED);
+  assert.equal(unknown.balls.length, 0);
+  const fans = Array.from({ length: 50 }, (_, i) =>
+    watch(i === 0 ? apiPort : i % 2 ? first : second, 0),
+  );
+  await until(() => fans.every((f) => f.ws.readyState === 1));
+  const signup = await fetch(api + "/auth/signup", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: schema + "@example.com", password: randomUUID(), name: "Test" }),
+  });
+  assert.equal(signup.status, 201);
+  const { token, user } = await signup.json();
+  await client.query('update "user" set role=$1 where id=$2', ["admin", user.id]);
+  const simulate = async () => {
+    const response = await fetch(api + "/matches/demo/simulate", {
+      method: "POST",
+      headers: { authorization: "Bearer " + token },
+    });
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+
+  const publisher = run("worker", { WORKER_ROLE: "publisher" });
+  const simulators = [1, 2].map(() => run("worker", { WORKER_ROLE: "simulator" }));
+  await until(() => fans.every((f) => f.balls.length >= 3));
+  await Promise.all(simulators.map(stop));
+  await until(() => published.has(1) && published.has(2) && published.has(3));
+  const rows = await query(
+    "select seq,id,created_at from balls where match_id='demo' order by seq",
+  );
+  assert.equal(rows.length, 3);
+  const latency = Math.max(
+    ...fans.flatMap((f) =>
+      f.balls.map((b, i) => {
+        assert.equal(b.id, rows[i].id);
+        return b.at - rows[i].created_at.getTime();
+      }),
+    ),
+  );
+  console.log("50 fans across two gateways, worst delivery latency (ms)", latency);
+  assert.ok(latency < 1000);
+  for (let i = 1; i < rows.length; i++) {
+    const interval = rows[i].created_at - rows[i - 1].created_at;
+    assert.ok(interval >= 2400 && interval <= 3000, "Unexpected simulator cadence: " + interval);
+  }
+  fans[0].ws.close();
+  // Commit while fan-out is offline. Repair must reach every remaining fan, and
+  // republishing the same sequence on restart must never send it twice.
+  await stop(publisher);
+  const missed = await simulate();
+  const pending = await query("select payload from outbox_events where match_id='demo'");
+  assert.ok(pending.some((row) => row.payload.seq === missed.seq));
+  await until(() => fans.slice(1).every((f) => f.balls.at(-1)?.seq === missed.seq));
+  assert.ok(!published.has(missed.seq));
+  run("worker", { WORKER_ROLE: "publisher" });
+  await until(() => published.has(missed.seq));
+  console.log("PASS durable outbox and recovery after publisher restart");
+
+  let last = missed;
+  for (let i = 0; i < 30 && !last?.matchCompleted; i++) last = await simulate();
+  assert.ok(last.matchCompleted);
+  const reset = await simulate();
+  assert.equal(reset.seq, last.seq + 1);
+  const reconnect = watch(second, 3);
+  const live = await simulate();
+  const active = [reconnect, ...fans.slice(1)];
+  await until(() => active.every((f) => f.balls.at(-1)?.seq === live.seq));
+  const history = await (await fetch(api + "/matches/demo/balls?since=3")).json();
+  assert.deepEqual(
+    reconnect.balls.map((b) => b.id),
+    history.balls.map((b) => b.id),
+  );
+  const score = await (await fetch(api + "/matches/demo/scoreboard")).json();
+  assert.equal(score.cycleStart, last.seq);
+  await until(async () => (await query("select id from outbox_events limit 1")).length === 0);
+  console.log("PASS ordered replay across a demo cycle, HTTP parity and live handoff");
+  // A reconnect spans five pages. A final delivery committed without a Redis
+  // notification must arrive even if there is never another live publication.
+  await query(
+    "insert into matches(id,title,home_team,away_team,status,current_seq) values ('history','Long','A','B','live',1025)",
+  );
+  await query(
+    "insert into innings(match_id,innings_number,batting_team,bowling_team) values('history',1,'A','B')",
+  );
+  const insert =
+    "insert into balls(match_id,innings_id,innings_number,seq,over_number,ball_in_over) select 'history',id,1,n,(n-1)/6,1+(n-1)%6 from innings,";
+  await query(insert + "generate_series(1,1025) n where match_id='history'");
+  const long = watch(first, 0, "history");
+  await until(() => long.balls.length >= 1025);
+  const full = await (await fetch(api + "/matches/history/balls?since=0")).json();
+  assert.equal(full.balls.length, 1025);
+  assert.deepEqual(
+    long.balls.map((b) => b.id),
+    full.balls.map((b) => b.id),
+  );
+  await query(insert + "generate_series(1026,1026) n where match_id='history'");
+  await query("update matches set current_seq=1026 where id='history'");
+  await until(() => long.balls.at(-1)?.seq === 1026);
+  assert.ok(active.every((f) => f.balls.at(-1).seq === live.seq));
+  if (socketError) throw socketError;
+  console.log("PASS paged replay, room isolation and missed Redis notification recovery");
+} finally {
+  for (const { ws } of sockets) ws.close();
+  await Promise.all(children.map(stop));
+  observer.disconnect();
+  try {
+    await query("DROP SCHEMA " + schema + " CASCADE");
+  } finally {
+    await client.end();
+  }
+}
