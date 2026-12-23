@@ -1,0 +1,31 @@
+{
+  "name": "@repo/worker",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "lint": "eslint src --max-warnings 0",
+    "dev": "dotenv -e ../../.env -- tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "build": "tsc --noEmit && tsup",
+    "typecheck": "tsc --noEmit",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@repo/services": "workspace:*",
+    "@repo/database": "workspace:*",
+    "@repo/queue": "workspace:*",
+    "@repo/redis": "workspace:*",
+    "@repo/realtime": "workspace:*",
+    "zod": "^4.3.5"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.1",
+    "@repo/eslint-config": "workspace:*",
+    "@repo/typescript-config": "workspace:*",
+    "@types/node": "^22.15.3",
+    "typescript": "^5.9.3",
+    "dotenv-cli": "^11.0.0",
+    "tsx": "^4.21.0",
+    "tsup": "^8.5.1"
+  }
+}

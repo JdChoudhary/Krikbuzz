@@ -3,6 +3,7 @@ import { DEMO_MATCH_ID } from "../match/model";
 
 export { DEMO_MATCH_ID };
 
+export const DEMO_SIMULATOR_INTERVAL_MS = 2500;
 export const DEMO_MAX_WICKETS = 10;
 
 export const DEMO_TEAMS = {

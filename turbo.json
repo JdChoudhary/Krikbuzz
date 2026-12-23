@@ -15,7 +15,8 @@
     },
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "passThroughEnv": ["DATABASE_URL", "REDIS_URL", "REDIS_NAMESPACE", "WORKER_ROLE"]
     },
     "@repo/api#test:feed": {
       "cache": false,
