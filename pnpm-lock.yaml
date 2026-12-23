@@ -214,8 +214,8 @@ importers:
         specifier: ^0.8.30
         version: 0.8.30
       '@trpc/server':
-        specifier: ^11.8.1
-        version: 11.8.1(typescript@5.9.3)
+        specifier: 11.37.2
+        version: 11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
       better-auth:
         specifier: ^1.7.31
         version: 1.7.31(@opentelemetry/api@1.9.1)(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.3.5)))(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.3.5))(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -227,7 +227,7 @@ importers:
         version: 5.2.1(supports-color@7.2.0)
       trpc-to-openapi:
         specifier: ^3.1.0
-        version: 3.1.0(@trpc/server@11.8.1(typescript@5.9.3))(zod-openapi@5.4.5(zod@4.3.5))(zod@4.3.5)
+        version: 3.1.0(@trpc/server@11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(zod-openapi@5.4.5(zod@4.3.5))(zod@4.3.5)
       zod:
         specifier: ^4.3.5
         version: 4.3.5
@@ -503,6 +503,9 @@ importers:
 
   packages/services:
     dependencies:
+      '@repo/database':
+        specifier: workspace:*
+        version: link:../database
       '@repo/logger':
         specifier: workspace:*
         version: link:../logger
@@ -2095,11 +2098,6 @@ packages:
         optional: true
       next:
         optional: true
-
-  '@trpc/server@11.8.1':
-    resolution: {integrity: sha512-P4rzZRpEL7zDFgjxK65IdyH0e41FMFfTkQkuq0BA5tKcr7E6v9/v38DEklCpoDN6sPiB1Sigy/PUEzHENhswDA==}
-    peerDependencies:
-      typescript: '>=5.7.2'
 
   '@trpc/tanstack-react-query@11.37.2':
     resolution: {integrity: sha512-s6gHbiGfq9Sj/l1OVeRw1WT0YASRC90oHW5Gx/TS+2R3Xv8OI0syMjfR35oyCsZm7V04ur64r+7ArAaKuI0d2A==}
@@ -6890,10 +6888,6 @@ snapshots:
       '@types/express': 5.0.6
       next: 16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
-  '@trpc/server@11.8.1(typescript@5.9.3)':
-    dependencies:
-      typescript: 5.9.3
-
   '@trpc/tanstack-react-query@11.37.2(@tanstack/react-query@5.108.9(@types/react@19.2.2)(react@19.3.1))(@trpc/client@11.37.2(@trpc/server@11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3))(@trpc/server@11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(react@19.3.1)(typescript@5.9.3)':
     dependencies:
       '@tanstack/react-query': 5.108.9(@types/react@19.2.2)(react@19.3.1)
@@ -10281,17 +10275,6 @@ snapshots:
   trpc-to-openapi@3.1.0(@trpc/server@11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(zod-openapi@5.4.5(zod@4.3.5))(zod@4.3.5):
     dependencies:
       '@trpc/server': 11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
-      co-body: 6.2.0
-      h3: 1.15.1
-      openapi3-ts: 4.4.0
-      zod: 4.3.5
-      zod-openapi: 5.4.5(zod@4.3.5)
-    optionalDependencies:
-      '@rollup/rollup-linux-x64-gnu': 4.6.1
-
-  trpc-to-openapi@3.1.0(@trpc/server@11.8.1(typescript@5.9.3))(zod-openapi@5.4.5(zod@4.3.5))(zod@4.3.5):
-    dependencies:
-      '@trpc/server': 11.8.1(typescript@5.9.3)
       co-body: 6.2.0
       h3: 1.15.1
       openapi3-ts: 4.4.0
