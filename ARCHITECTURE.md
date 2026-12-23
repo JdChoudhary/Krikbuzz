@@ -46,3 +46,41 @@ Before touching the demo row, simulators take a shared advisory transaction lock
 The fixture loader tries the same key exclusively. A conflicting admin simulation
 returns HTTP 409. The lock starts after authentication. Before a [local reset](packages/database/README.md#local-demo-resets),
 stop new submissions and drain all in-flight requests, including those still authenticating.
+
+## Realtime delivery
+
+1. The API and automatic simulator use the same transaction. A ball, its score,
+   the new match sequence and a broadcast outbox row commit together. The
+   simulator polls every 200 ms and checks a 2.5-second interval against the
+   database clock under the match lock. Only the reserved `demo` advances
+   automatically. An admin delivery restarts the interval.
+2. The worker publisher uses `@repo/queue` to claim up to 50 due broadcasts with
+   PostgreSQL row locks and `SKIP LOCKED`. It commits a 30-second lease before
+   publishing through `@repo/redis`. A successful Redis command acknowledges
+   the outbox row. Errors retry with backoff. A crash can cause a duplicate
+   publication, so the gateway checks sequences. Redis does not store replay history.
+3. `apps/realtime` subscribes once per active match on each gateway. It validates
+   messages against `@repo/realtime` and forwards the next contiguous ball to
+   local fans. Each fan has an independent cursor. There is no sticky routing
+   requirement across reconnects.
+
+### Reconnect and repair
+
+The gateway registers the socket before reading the committed match sequence.
+When a fan is behind, the gateway reads up to 256 deliveries per page from
+PostgreSQL, ordered by `(match_id, seq)`. Live signals received during replay
+raise the target sequence. The gateway completes that range before returning
+to direct delivery. Old or duplicate sequences are ignored. Concurrent reads
+of the same page share one query. Slow clients pause replay or disconnect and
+resume with the last sequence they applied.
+
+Gateways check active match heads every 750 ms and after Redis reconnects.
+This recovers a missed final event even without a subsequent ball. Invalid
+cursors fail the handshake. Unknown matches and cursors ahead of the current
+head close with code 1008. A local fixture replacement can reuse sequence
+numbers. Disconnect readers before a reset and bootstrap again from HTTP.
+
+The API forwards `/ws` upgrades for single-origin development. In production
+a reverse proxy can route `/ws` directly to gateway replicas and the remaining
+requests to the API. Scale the publisher separately from the simulator with
+`WORKER_ROLE`. The gateway's `/ready` reports Redis connectivity.

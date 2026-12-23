@@ -10,6 +10,45 @@ The checked-in migration history alone contains only auth tables.
 
 For replay pagination and reset recovery, see [Resuming HTTP replay](ARCHITECTURE.md#resuming-http-replay). Save the sequence and delivery UUID together so a reconnect can detect a local demo reset.
 
+## Live WebSocket feed
+
+Use Node.js 22 or later for the integration test. Start PostgreSQL and Redis
+with `docker compose up -d postgresdb redis`. Use the same database, Redis URL
+and namespace for the API, gateway and worker. Generate, review and apply the
+cricket migrations per the [release checklist](packages/database/README.md)
+before starting the worker. If using fixtures, seed before the first worker run.
+
+Run these commands from the root in separate terminals. Each development
+script reads the root `.env`.
+
+```sh
+pnpm --filter @repo/api dev
+pnpm --filter @repo/gateway dev
+pnpm --filter @repo/worker dev
+```
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `REDIS_URL` | `redis://127.0.0.1:6379` | Redis connection for gateways and publishers |
+| `REDIS_NAMESPACE` | `krikbuzz` | Shared channel prefix, distinct per environment |
+| `REALTIME_PORT` | `8001` | Gateway listener with `/ws`, `/health` and `/ready` |
+| `REALTIME_ORIGIN` | `http://127.0.0.1:8001` | API upstream for WebSocket upgrades |
+| `WORKER_ROLE` | `all` | Run both tasks or select `simulator` or `publisher` |
+
+Connect to `ws://localhost:8000/ws?matchId=demo&since=0`. Each message is a JSON
+delivery with `type: "ball"`, `matchId` and an increasing integer `seq`.
+Persist the sequence only after applying the delivery. On reconnect, pass
+the last applied sequence as `since` to receive missed balls before live ones.
+Use the [HTTP replay API](ARCHITECTURE.md#resuming-http-replay) to bootstrap
+a large history or recover after a local fixture reset.
+
+Run `pnpm test:realtime` with local Redis and a disposable PostgreSQL database
+after generating migrations. The command builds the services, uses a temporary
+schema and channel namespace, and tests 50 sockets across two gateways. It
+also checks replica timing, replay, match isolation and publisher recovery.
+PostgreSQL advisory locks are database-wide, so use a separate test database
+when another simulator is running.
+
 ## Match feed tests
 
 From the repository root, generate and review the cricket SQL if missing.
@@ -23,8 +62,7 @@ pnpm --filter @repo/api test:feed
 
 The suite applies the local migrations in a randomly named schema, starts the API
 on loopback for bearer-authenticated requests and drops the test schema on exit.
-Only the reserved `demo` match accepts admin simulation requests. Automatic scheduling and
-WebSocket broadcasting are separate from this API.
+Only the reserved `demo` match accepts admin simulation requests.
 
 # Turborepo starter
 
