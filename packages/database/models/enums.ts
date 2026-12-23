@@ -18,3 +18,14 @@ export const deliveryTypeEnum = pgEnum("delivery_type", [
   "bye",
   "leg_bye",
 ]);
+
+export const predictionBucketEnum = pgEnum("prediction_bucket", [
+  "0-5",
+  "6-10",
+  "11+",
+]);
+
+export const chatMessageStatusEnum = pgEnum("chat_message_status", [
+  "visible",
+  "blocked",
+]);
