@@ -215,7 +215,7 @@ importers:
         version: 0.8.30
       '@trpc/server':
         specifier: 11.37.2
-        version: 11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
+        version: 11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
       better-auth:
         specifier: ^1.7.31
         version: 1.7.31(@opentelemetry/api@1.9.1)(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.3.5)))(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.3.5))(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -227,7 +227,7 @@ importers:
         version: 5.2.1(supports-color@7.2.0)
       trpc-to-openapi:
         specifier: ^3.1.0
-        version: 3.1.0(@trpc/server@11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(zod-openapi@5.4.5(zod@4.3.5))(zod@4.3.5)
+        version: 3.1.0(@trpc/server@11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(zod-openapi@5.4.5(zod@4.3.5))(zod@4.3.5)
       zod:
         specifier: ^4.3.5
         version: 4.3.5
@@ -269,6 +269,52 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
+  apps/realtime:
+    dependencies:
+      '@repo/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@repo/realtime':
+        specifier: workspace:*
+        version: link:../../packages/realtime
+      '@repo/redis':
+        specifier: workspace:*
+        version: link:../../packages/redis
+      ws:
+        specifier: ^8.18.3
+        version: 8.23.4
+      zod:
+        specifier: ^4.3.5
+        version: 4.6.7
+    devDependencies:
+      '@repo/eslint-config':
+        specifier: workspace:*
+        version: link:../../packages/eslint-config
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../../packages/typescript-config
+      '@types/node':
+        specifier: ^22.15.3
+        version: 22.15.3
+      '@types/ws':
+        specifier: ^8.18.1
+        version: 8.18.2
+      dotenv-cli:
+        specifier: ^11.0.0
+        version: 11.0.0
+      eslint:
+        specifier: ^9.39.1
+        version: 9.39.1(jiti@2.6.1)(supports-color@7.2.0)
+      tsup:
+        specifier: ^8.5.1
+        version: 8.5.1(@swc/core@1.15.8(@swc/helpers@0.5.24))(jiti@2.6.1)(postcss@8.5.6)(supports-color@7.2.0)(tsx@4.21.0)(typescript@5.9.3)(yaml@2.8.2)
+      tsx:
+        specifier: ^4.21.0
+        version: 4.21.0
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   apps/web:
     dependencies:
       '@base-ui/react':
@@ -288,13 +334,13 @@ importers:
         version: 5.108.9(@types/react@19.2.2)(react@19.3.1)
       '@trpc/client':
         specifier: ^11.37.2
-        version: 11.37.2(@trpc/server@11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3)
+        version: 11.37.2(@trpc/server@11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3)
       '@trpc/server':
         specifier: ^11.37.2
-        version: 11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
+        version: 11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
       '@trpc/tanstack-react-query':
         specifier: ^11.37.2
-        version: 11.37.2(@tanstack/react-query@5.108.9(@types/react@19.2.2)(react@19.3.1))(@trpc/client@11.37.2(@trpc/server@11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3))(@trpc/server@11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(react@19.3.1)(typescript@5.9.3)
+        version: 11.37.2(@tanstack/react-query@5.108.9(@types/react@19.2.2)(react@19.3.1))(@trpc/client@11.37.2(@trpc/server@11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3))(@trpc/server@11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(react@19.3.1)(typescript@5.9.3)
       better-auth:
         specifier: ^1.7.31
         version: 1.7.31(@opentelemetry/api@1.9.1)(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7)))(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7))(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -648,13 +694,13 @@ importers:
         version: link:../services
       '@trpc/client':
         specifier: ^11.37.2
-        version: 11.37.2(@trpc/server@11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3)
+        version: 11.37.2(@trpc/server@11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3)
       '@trpc/server':
         specifier: ^11.37.2
-        version: 11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
+        version: 11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
       trpc-to-openapi:
         specifier: ^3.1.0
-        version: 3.1.0(@trpc/server@11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(zod-openapi@5.4.5(zod@4.3.5))(zod@4.3.5)
+        version: 3.1.0(@trpc/server@11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(zod-openapi@5.4.5(zod@4.3.5))(zod@4.3.5)
       zod:
         specifier: ^4.3.5
         version: 4.3.5
@@ -2353,6 +2399,9 @@ packages:
 
   '@types/validate-npm-package-name@4.0.2':
     resolution: {integrity: sha512-lrpDziQipxCEeK5kWxvljWYhUvOiB2A9izZd9B2AFarYAkqZshb4lPbRs7zKEic6eGtH8V/2qJW+dPp9OtF6bw==}
+
+  '@types/ws@8.18.2':
+    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
   '@typescript-eslint/eslint-plugin@8.50.0':
     resolution: {integrity: sha512-O7QnmOXYKVtPrfYzMolrCTfkezCJS9+ljLdKW/+DCvRsc3UAz+sbH6Xcsv7p30+0OwUbeWfUDAQE0vpabZ3QLg==}
@@ -5686,6 +5735,18 @@ packages:
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
   wsl-utils@1.0.1:
     resolution: {integrity: sha512-c16PKLIRxBYpR3jSWsdS7SFp0COm5SOQdiFjY818dYFHJbMGuLBszpF07LBWmOS1uzrHa9VGdynsEgoeKy0oOQ==}
     engines: {node: '>=20'}
@@ -7004,35 +7065,37 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.2.2
 
-  '@trpc/client@11.37.2(@trpc/server@11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3)':
+  '@trpc/client@11.37.2(@trpc/server@11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3)':
     dependencies:
-      '@trpc/server': 11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
+      '@trpc/server': 11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
       typescript: 5.9.3
 
-  '@trpc/client@11.37.2(@trpc/server@11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3)':
+  '@trpc/client@11.37.2(@trpc/server@11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3)':
     dependencies:
-      '@trpc/server': 11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
+      '@trpc/server': 11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
       typescript: 5.9.3
 
-  '@trpc/server@11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)':
+  '@trpc/server@11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)':
     dependencies:
       typescript: 5.9.3
     optionalDependencies:
       '@types/express': 5.0.6
+      '@types/ws': 8.18.2
       next: 16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
-  '@trpc/server@11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)':
+  '@trpc/server@11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)':
     dependencies:
       typescript: 5.9.3
     optionalDependencies:
       '@types/express': 5.0.6
+      '@types/ws': 8.18.2
       next: 16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
-  '@trpc/tanstack-react-query@11.37.2(@tanstack/react-query@5.108.9(@types/react@19.2.2)(react@19.3.1))(@trpc/client@11.37.2(@trpc/server@11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3))(@trpc/server@11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(react@19.3.1)(typescript@5.9.3)':
+  '@trpc/tanstack-react-query@11.37.2(@tanstack/react-query@5.108.9(@types/react@19.2.2)(react@19.3.1))(@trpc/client@11.37.2(@trpc/server@11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3))(@trpc/server@11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(react@19.3.1)(typescript@5.9.3)':
     dependencies:
       '@tanstack/react-query': 5.108.9(@types/react@19.2.2)(react@19.3.1)
-      '@trpc/client': 11.37.2(@trpc/server@11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3)
-      '@trpc/server': 11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
+      '@trpc/client': 11.37.2(@trpc/server@11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3)
+      '@trpc/server': 11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
       react: 19.3.1
       typescript: 5.9.3
 
@@ -7166,6 +7229,10 @@ snapshots:
   '@types/unist@3.0.3': {}
 
   '@types/validate-npm-package-name@4.0.2': {}
+
+  '@types/ws@8.18.2':
+    dependencies:
+      '@types/node': 22.15.3
 
   '@typescript-eslint/eslint-plugin@8.50.0(@typescript-eslint/parser@8.50.0(eslint@9.39.1(jiti@2.6.1)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.2))(eslint@9.39.1(jiti@2.6.1)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.2)':
     dependencies:
@@ -10436,9 +10503,9 @@ snapshots:
 
   triple-beam@1.4.1: {}
 
-  trpc-to-openapi@3.1.0(@trpc/server@11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(zod-openapi@5.4.5(zod@4.3.5))(zod@4.3.5):
+  trpc-to-openapi@3.1.0(@trpc/server@11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(zod-openapi@5.4.5(zod@4.3.5))(zod@4.3.5):
     dependencies:
-      '@trpc/server': 11.37.2(@types/express@5.0.6)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
+      '@trpc/server': 11.37.2(@types/express@5.0.6)(@types/ws@8.18.2)(next@16.5.1(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.15.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
       co-body: 6.2.0
       h3: 1.15.1
       openapi3-ts: 4.4.0
@@ -10810,6 +10877,8 @@ snapshots:
   word-wrap@1.2.5: {}
 
   wrappy@1.0.2: {}
+
+  ws@8.23.4: {}
 
   wsl-utils@1.0.1:
     dependencies:
