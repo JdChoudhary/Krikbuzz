@@ -109,6 +109,18 @@ function handleError(e: unknown, res: express.Response) {
 // Everything else under /api/auth (session, sign-out, etc.). Express 5 wildcard.
 app.all("/api/auth/*splat", toNodeHandler(auth));
 
+// Allow bodyless POST requests to the admin simulator.
+app.post("/api/matches/:id/simulate", (req, _res, next) => {
+  if (
+    !req.headers["content-type"] &&
+    !req.headers["transfer-encoding"] &&
+    !Number(req.headers["content-length"])
+  ) {
+    req.headers["content-type"] = "application/json";
+    req.body = {};
+  }
+  next();
+});
 app.use(express.json());
 
 app.get("/", (req, res) => {
