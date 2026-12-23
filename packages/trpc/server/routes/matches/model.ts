@@ -1,4 +1,4 @@
-import { matchModel } from "@repo/services";
+import { MAX_REPLAY_BALLS, matchModel } from "@repo/services";
 import { z } from "../../schema";
 
 export const deliveryTypeSchema = z.enum(["legal", "wide", "no_ball", "bye", "leg_bye"]);
@@ -31,8 +31,9 @@ export const scoreboardOutputSchema = matchModel.scoreboardSchema;
 
 export const listBallsInputSchema = z.object({
   matchId: z.string().min(1),
-  since: z.number().int().min(0).optional(),
-  limit: z.number().int().min(1).max(5000).optional(),
+  since: z.number().int().min(0).max(2147483647).optional(),
+  sinceId: z.string().uuid().optional(),
+  limit: z.number().int().min(1).max(MAX_REPLAY_BALLS).optional(),
 });
 
 export const ballOutputSchema = z.object({
@@ -59,7 +60,9 @@ export const ballOutputSchema = z.object({
 });
 
 export const ballsOutputSchema = z.object({
-  balls: z.array(ballOutputSchema),
+  balls: z.array(ballOutputSchema).max(MAX_REPLAY_BALLS),
+  nextSince: z.number().int().positive().optional(),
+  resetRequired: z.boolean().optional(),
 });
 
 export const simulateOutputSchema = z.object({

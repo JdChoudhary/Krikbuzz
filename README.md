@@ -8,6 +8,8 @@ random secret and `BETTER_AUTH_URL` to your local auth origin in the root `.env`
 Before running the API, follow the [database release checklist](packages/database/README.md).
 The checked-in migration history alone contains only auth tables.
 
+For replay pagination and reset recovery, see [Resuming HTTP replay](ARCHITECTURE.md#resuming-http-replay). Save the sequence and delivery UUID together so a reconnect can detect a local demo reset.
+
 ## Match feed tests
 
 From the repository root, generate and review the cricket SQL if missing.

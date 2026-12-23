@@ -26,6 +26,8 @@ export interface AppendBallInput {
   bowler?: string;
 }
 
+export const MAX_REPLAY_BALLS = 5000;
+
 export interface ReplayOptions {
   since?: number;
   limit?: number;

@@ -2,13 +2,22 @@ import { and, asc, desc, eq, gt, sql } from "@repo/database";
 import db, { balls, innings, matches } from "@repo/database";
 import { ServiceError } from "../errors";
 import { BALLS_PER_OVER } from "../match/model";
-import { DELIVERY_TYPES, isLegalDelivery, type AppendBallInput, type ReplayOptions } from "./model";
+import {
+  MAX_REPLAY_BALLS,
+  DELIVERY_TYPES,
+  isLegalDelivery,
+  type AppendBallInput,
+  type ReplayOptions,
+} from "./model";
 
 type Ball = typeof balls.$inferSelect;
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export class BallService {
   /**
+   * @internal Only DemoService may ingest live deliveries. It must supply its
+   * transaction and finish any innings or match transition before committing.
+   * Standalone calls are for non-terminal test fixtures only.
    * Stores one delivery and updates the innings totals and match cursor in one
    * transaction. The match row lock keeps `seq` gapless and ordered.
    */
@@ -138,15 +147,43 @@ export class BallService {
     };
   }
 
-  /** Returns every ball after `since`, in `seq` order. */
-  async listSince(matchId: string, options: ReplayOptions = {}): Promise<Ball[]> {
-    const since = Math.max(0, Math.trunc(options.since ?? 0));
-    const query = db
-      .select()
-      .from(balls)
-      .where(and(eq(balls.matchId, matchId), gt(balls.seq, since)))
-      .orderBy(asc(balls.seq));
-    return options.limit === undefined ? query : query.limit(options.limit);
+  async listSince(matchId: string, options: ReplayOptions = {}) {
+    return (await this.replayPage(matchId, options)).balls;
+  }
+
+  async replayPage(matchId: string, options: ReplayOptions & { sinceId?: string } = {}) {
+    const { since = 0, sinceId, limit = MAX_REPLAY_BALLS } = options;
+    if (!Number.isInteger(since) || since < 0 || since > 2147483647 || (sinceId && !since)) {
+      throw new ServiceError("Invalid replay cursor", 400, "INVALID_CURSOR");
+    }
+    if (!Number.isInteger(limit) || limit < 1 || limit > MAX_REPLAY_BALLS) {
+      throw new ServiceError("Invalid replay limit", 400, "INVALID_LIMIT");
+    }
+
+    // Check the cursor and read its page from one snapshot, even during a seed reset.
+    return db.transaction(
+      async (tx) => {
+        const [head] = await tx
+          .select({ seq: matches.currentSeq, anchor: balls.id })
+          .from(matches)
+          .leftJoin(balls, and(eq(balls.matchId, matches.id), eq(balls.seq, since)))
+          .where(eq(matches.id, matchId));
+        if (!head) throw new ServiceError("Match not found", 404, "MATCH_NOT_FOUND");
+        if (since > head.seq || (sinceId && head.anchor !== sinceId.toLowerCase())) {
+          return { balls: [], resetRequired: true as const };
+        }
+
+        const page = await tx
+          .select()
+          .from(balls)
+          .where(and(eq(balls.matchId, matchId), gt(balls.seq, since)))
+          .orderBy(asc(balls.seq))
+          .limit(limit);
+        const last = page.at(-1);
+        return last && last.seq < head.seq ? { balls: page, nextSince: last.seq } : { balls: page };
+      },
+      { isolationLevel: "repeatable read", accessMode: "read only" },
+    );
   }
 
   async latestDelivery(

@@ -47,12 +47,7 @@ export const matchesRouter = router({
     .output(ballsOutputSchema)
     .query(async ({ input }) => {
       try {
-        await matchService.requireMatch(input.matchId);
-        const balls = await ballService.listSince(input.matchId, {
-          since: input.since,
-          limit: input.limit,
-        });
-        return { balls };
+        return await ballService.replayPage(input.matchId, input);
       } catch (error) {
         return toTRPCError(error);
       }
