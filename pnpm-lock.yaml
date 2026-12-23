@@ -232,9 +232,15 @@ importers:
         specifier: ^4.3.5
         version: 4.3.5
     devDependencies:
+      '@repo/database':
+        specifier: workspace:*
+        version: link:../../packages/database
       '@repo/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
+      '@repo/services':
+        specifier: workspace:*
+        version: link:../../packages/services
       '@repo/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config
