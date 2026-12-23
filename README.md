@@ -23,7 +23,7 @@ pnpm --filter @repo/api test:feed
 
 The suite applies the local migrations in a randomly named schema, starts the API
 on loopback for bearer-authenticated requests and drops the test schema on exit.
-Simulation advances one ball per admin request. Automatic scheduling and
+Only the reserved `demo` match accepts admin simulation requests. Automatic scheduling and
 WebSocket broadcasting are separate from this API.
 
 # Turborepo starter

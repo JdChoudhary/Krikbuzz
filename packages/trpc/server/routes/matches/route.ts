@@ -1,3 +1,5 @@
+import { matchModel } from "@repo/services";
+import { TRPCError } from "@trpc/server";
 import { z } from "../../schema";
 import { ballService, demoService, matchService } from "../../services";
 import { adminProcedure, publicProcedure, router } from "../../trpc";
@@ -58,8 +60,11 @@ export const matchesRouter = router({
     .input(matchIdInputSchema)
     .output(simulateOutputSchema)
     .mutation(async ({ input }) => {
+      if (input.matchId !== matchModel.DEMO_MATCH_ID) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Only the demo match can be simulated" });
+      }
       try {
-        const result = await demoService.simulateMatchBall(input.matchId);
+        const result = await demoService.simulateMatchBall(matchModel.DEMO_MATCH_ID);
         return { ok: true as const, ...result };
       } catch (error) {
         return toTRPCError(error);

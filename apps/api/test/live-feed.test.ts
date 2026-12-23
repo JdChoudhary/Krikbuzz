@@ -249,7 +249,10 @@ test("the demo reset and simulator reject overlaps in either order", async (t) =
   }
 });
 
-test("demo restarts preserve replay across the over limit and a successful chase", async () => {
+test("demo restarts preserve replay across the over limit and a successful chase", async (t) => {
+  t.after(async () => {
+    await pool.query("DELETE FROM matches WHERE id = 'demo'");
+  });
   await matches.createMatch({ ...fixture, id: "demo", status: "live", oversPerInnings: 1 });
   for (let n = 0; n < 6; n++) await dots.simulateMatchBall("demo");
   const chase = await matches.getScoreboard("demo");
@@ -283,7 +286,7 @@ test("HTTP replay, scoreboard and bearer permissions for simulation", async (t) 
   assert.ok(address && typeof address === "object");
   const origin = "http://127.0.0.1:" + address.port;
   const api = origin + "/api";
-  const match = api + "/matches/" + (await liveMatch("http"));
+  const match = api + "/matches/" + (await liveMatch("demo"));
   const simulate = (token?: string) =>
     fetch(match + "/simulate", {
       method: "POST",
@@ -320,13 +323,35 @@ test("HTTP replay, scoreboard and bearer permissions for simulation", async (t) 
   assert.equal((await simulate(fan.token)).status, 403);
   assert.deepEqual(await (await fetch(match + "/balls?since=0")).json(), { balls: [] });
   await db.update(user).set({ role: "admin" }).where(eq(user.id, fan.user.id));
+  const simulateViaTrpc = (matchId: string) =>
+    fetch(origin + "/trpc/matches.simulate", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + fan.token, "Content-Type": "application/json" },
+      body: JSON.stringify({ matchId }),
+    });
+  await t.test("admins cannot simulate non-demo live matches via REST or tRPC", async () => {
+    for (const totalInnings of [1, 2]) {
+      const id = "live-" + totalInnings;
+      await matches.createMatch({ ...fixture, id, status: "live", totalInnings });
+      const before = await matches.getScoreboard(id);
+      const rejected = await fetch(api + "/matches/" + id + "/simulate", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + fan.token },
+      });
+      assert.equal(rejected.status, 403);
+      assert.equal((await simulateViaTrpc(id)).status, 403);
+      assert.deepEqual(await matches.getScoreboard(id), before);
+      assert.deepEqual(await balls.listSince(id), []);
+    }
+    assert.equal((await matches.requireMatch("demo")).currentSeq, 0);
+  });
   for (let seq = 1; seq <= 3; seq++) {
     const response = await simulate(fan.token);
     assert.equal(response.status, 200);
     assert.equal(((await response.json()) as { seq: number }).seq, seq);
   }
   const list = (await (await fetch(api + "/matches")).json()) as { id: string }[];
-  assert.ok(list.some((m) => m.id === "http"));
+  assert.ok(list.some((m) => m.id === "demo"));
   const replay = (await (await fetch(match + "/balls?since=1")).json()) as {
     balls: { seq: number }[];
   };
@@ -339,17 +364,13 @@ test("HTTP replay, scoreboard and bearer permissions for simulation", async (t) 
     await (await fetch(match + "/scoreboard")).json(),
   );
   assert.equal(board.currentSeq, 3);
-  const stored = await balls.listSince("http");
+  const stored = await balls.listSince("demo");
   assert.equal(
     board.current?.totalRuns,
     stored.reduce((n, b) => n + b.runs, 0),
   );
   assert.equal(board.current?.legalBalls, stored.filter((b) => b.isLegal).length);
-  const direct = await fetch(origin + "/trpc/matches.simulate", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + fan.token, "Content-Type": "application/json" },
-    body: JSON.stringify({ matchId: "http" }),
-  });
+  const direct = await simulateViaTrpc("demo");
   assert.equal(direct.status, 200);
   const result = (await direct.json()) as { result: { data: { seq: number } } };
   assert.equal(result.result.data.seq, 4);
@@ -368,15 +389,15 @@ test("HTTP replay, scoreboard and bearer permissions for simulation", async (t) 
   assert.equal((await fetch(match + "/balls?since=2&sinceId=bad")).status, 400);
 
   // A local fixture reset may reuse both the match ID and the old cursor's sequence.
-  await pool.query("DELETE FROM matches WHERE id = 'http'");
-  await liveMatch("http");
-  for (let n = 0; n < 2; n++) await dots.simulateMatchBall("http");
+  await pool.query("DELETE FROM matches WHERE id = 'demo'");
+  await liveMatch("demo");
+  for (let n = 0; n < 2; n++) await dots.simulateMatchBall("demo");
   const reset = { balls: [], resetRequired: true };
   assert.deepEqual(await (await fetch(cursor)).json(), reset);
   assert.deepEqual(await (await fetch(match + "/balls?since=4")).json(), reset);
-  await dots.simulateMatchBall("http");
+  await dots.simulateMatchBall("demo");
   assert.deepEqual(await (await fetch(cursor)).json(), reset);
-  const rebuilt = await balls.listSince("http");
+  const rebuilt = await balls.listSince("demo");
   assert.deepEqual(
     rebuilt.map((b) => b.seq),
     [1, 2, 3],

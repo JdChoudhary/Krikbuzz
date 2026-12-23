@@ -25,6 +25,12 @@ SELECT 'matches'::regclass, 'innings'::regclass, 'balls'::regclass,
 
 ## Local demo resets
 
-Seed before starting the simulator. For reruns, stop producers and let publishers drain pending events first. The entire replacement runs in one transaction. An overlapping simulator or seed, an incompatible fan ID/email, or pending work prevents a reset.
+Seed before starting the simulator. For a local reset, follow these steps in order.
+
+1. Pause producers and stop accepting new simulation requests on every API instance.
+2. Wait for all in-flight simulation requests to finish, including requests still authenticating. Let publishers drain pending events.
+3. Run the seed and wait for it to commit before resuming requests and producers.
+
+The advisory lock protects overlapping database transactions. A request still authenticating holds no lock and could otherwise score against the replacement because both instances use the same demo ID. The seed refuses to proceed on a lock conflict, an incompatible fan ID/email or pending work.
 
 Only a match created by this seed with `seed_owned = true` can be replaced. Existing unmarked matches, including legacy demos and simulator-created matches, are protected. Use an empty local database for fixtures if the demo ID is already occupied. A successful reset replaces all seed-owned demo history.

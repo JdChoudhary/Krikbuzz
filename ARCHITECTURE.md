@@ -9,8 +9,8 @@ procedures through both transports.
   innings in one SQL statement. The returned `currentSeq` belongs to that snapshot.
 - `GET /api/matches/{matchId}/balls?since=N` returns an ordered page of
   deliveries with `seq > N`.
-- `POST /api/matches/{matchId}/simulate` requires an admin session. Each request
-  advances one delivery. The first request for `demo` can create the match.
+- `POST /api/matches/{matchId}/simulate` requires an admin session and accepts only
+  the reserved ID `demo`. The first request can create the demo. Other targets return HTTP 403.
 
 The simulator locks the match row before choosing batters. It appends the delivery,
 advances the per-match sequence and updates innings totals in the same transaction
@@ -43,6 +43,6 @@ at the over limit, all out or a successful chase. Calling that step alone does
 not advance the match.
 
 Before touching the demo row, simulators take a shared advisory transaction lock.
-The fixture loader tries the same key exclusively. Neither waits for the other
-to finish and then modifies the replacement. A conflicting admin simulation
-returns HTTP 409. Stop producers before resetting a local demo.
+The fixture loader tries the same key exclusively. A conflicting admin simulation
+returns HTTP 409. The lock starts after authentication. Before a [local reset](packages/database/README.md#local-demo-resets),
+stop new submissions and drain all in-flight requests, including those still authenticating.
