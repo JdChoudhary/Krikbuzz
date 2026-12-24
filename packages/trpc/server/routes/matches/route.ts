@@ -15,6 +15,17 @@ import {
   simulateOutputSchema,
 } from "./model";
 
+// The OpenAPI adapter supplies URL-encoded path segments. Native tRPC inputs
+// are already decoded and may contain a literal percent sign.
+function matchIdForRead(baseUrl: string, id: string) {
+  if (baseUrl.toLowerCase() !== "/api") return id;
+  try {
+    return decodeURIComponent(id);
+  } catch {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid match ID encoding" });
+  }
+}
+
 const TAGS = ["Matches"];
 const getPath = generatePath("/matches");
 
@@ -35,9 +46,9 @@ export const matchesRouter = router({
     .meta({ openapi: { method: "GET", path: getPath("/{matchId}/scoreboard"), tags: TAGS } })
     .input(matchIdInputSchema)
     .output(scoreboardOutputSchema)
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       try {
-        return await matchService.getScoreboard(input.matchId);
+        return await matchService.getScoreboard(matchIdForRead(ctx.req.baseUrl, input.matchId));
       } catch (error) {
         return toTRPCError(error);
       }
@@ -47,9 +58,9 @@ export const matchesRouter = router({
     .meta({ openapi: { method: "GET", path: getPath("/{matchId}/balls"), tags: TAGS } })
     .input(listBallsInputSchema)
     .output(ballsOutputSchema)
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       try {
-        return await ballService.replayPage(input.matchId, input);
+        return await ballService.replayPage(matchIdForRead(ctx.req.baseUrl, input.matchId), input);
       } catch (error) {
         return toTRPCError(error);
       }
