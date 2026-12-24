@@ -59,26 +59,41 @@ stop new submissions and drain all in-flight requests, including those still aut
    publishing through `@repo/redis`. A successful Redis command acknowledges
    the outbox row. Errors retry with backoff. A crash can cause a duplicate
    publication, so the gateway checks sequences. Redis does not store replay history.
-3. `apps/realtime` subscribes once per active match on each gateway. It validates
-   messages against `@repo/realtime` and forwards the next contiguous ball to
-   local fans. Each fan has an independent cursor. There is no sticky routing
-   requirement across reconnects.
+3. Each gateway subscribes once per active match. A valid Redis message
+   signals the gateway to read that sequence from PostgreSQL once for the room.
+   Fans receive the stored delivery, including its UUID. If an old publisher
+   resumes after a fixture reset, an absent sequence is ignored and a reused
+   sequence resolves to the replacement ball.
 
 ### Reconnect and repair
 
-The gateway registers the socket before reading the committed match sequence.
+The gateway checks the match and cursor before subscribing. It reads the head
+again after registering the fan to catch commits during admission. Each fan
+has an independent cursor and can reconnect to any gateway.
+
 When a fan is behind, the gateway reads up to 256 deliveries per page from
 PostgreSQL, ordered by `(match_id, seq)`. Live signals received during replay
 raise the target sequence. The gateway completes that range before returning
 to direct delivery. Old or duplicate sequences are ignored. Concurrent reads
-of the same page share one query. Slow clients pause replay or disconnect and
-resume with the last sequence they applied.
+of the same page share one query within the lifetime of a room.
+Slow clients pause replay or disconnect and resume with the last sequence they applied.
 
 Gateways check active match heads every 750 ms and after Redis reconnects.
 This recovers a missed final event even without a subsequent ball. Invalid
 cursors fail the handshake. Unknown matches and cursors ahead of the current
 head close with code 1008. A local fixture replacement can reuse sequence
 numbers. Disconnect readers before a reset and bootstrap again from HTTP.
+
+### Capacity limits
+
+Each API and gateway process limits simultaneous connections and upgrade rate
+before opening upstream tunnels or starting database work. Each gateway holds
+up to 500 active match rooms. Match lookups, live checks and replay pages
+share four concurrent reads, a 128-entry queue and a rolling one-second rate
+limit. Head repair has one separate batched query in flight at most. Excess
+upgrades receive HTTP 429 and excess room or read requests close with 1013.
+Size the [per-process limits](README.md#live-websocket-feed) across all replicas
+to leave database capacity for scoring and HTTP reads.
 
 The API forwards `/ws` upgrades for single-origin development. In production
 a reverse proxy can route `/ws` directly to gateway replicas and the remaining

@@ -33,6 +33,9 @@ pnpm --filter @repo/worker dev
 | `REDIS_NAMESPACE` | `krikbuzz` | Shared channel prefix, distinct per environment |
 | `REALTIME_PORT` | `8001` | Gateway listener with `/ws`, `/health` and `/ready` |
 | `REALTIME_ORIGIN` | `http://127.0.0.1:8001` | API upstream for WebSocket upgrades |
+| `REALTIME_MAX_CONNECTIONS` | `10000` | Pending and active sockets per API or gateway process |
+| `REALTIME_JOINS_PER_SECOND` | `250` | Upgrade tokens per second per API or gateway process, with a one-second burst |
+| `REALTIME_READS_PER_SECOND` | `128` | Combined match lookups, live verification and replay queries per gateway per second |
 | `WORKER_ROLE` | `all` | Run both tasks or select `simulator` or `publisher` |
 
 Connect to `ws://localhost:8000/ws?matchId=demo&since=0`. Each message is a JSON
@@ -40,7 +43,9 @@ delivery with `type: "ball"`, `matchId` and an increasing integer `seq`.
 Persist the sequence only after applying the delivery. On reconnect, pass
 the last applied sequence as `since` to receive missed balls before live ones.
 Use the [HTTP replay API](ARCHITECTURE.md#resuming-http-replay) to bootstrap
-a large history or recover after a local fixture reset.
+a large history or recover after a local fixture reset. URL-encode the match ID
+in both the HTTP path and WebSocket query. On HTTP 429 or socket close 1013,
+retry with backoff and jitter using the last applied sequence.
 
 Run `pnpm test:realtime` with local Redis and a disposable PostgreSQL database
 after generating migrations. The command builds the services, uses a temporary
