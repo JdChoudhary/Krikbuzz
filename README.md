@@ -38,14 +38,28 @@ pnpm --filter @repo/worker dev
 | `REALTIME_READS_PER_SECOND` | `128` | Combined match lookups, live verification and replay queries per gateway per second |
 | `WORKER_ROLE` | `all` | Run both tasks or select `simulator` or `publisher` |
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:08a6832c7eca210a26e733a208f91f657852fd5815f5a711f7bacb228cfcc151 -->
+
 Connect to `ws://localhost:8000/ws?matchId=demo&since=0`. Each message is a JSON
 delivery with `type: "ball"`, `matchId` and an increasing integer `seq`.
 Persist the sequence only after applying the delivery. On reconnect, pass
 the last applied sequence as `since` to receive missed balls before live ones.
 Use the [HTTP replay API](ARCHITECTURE.md#resuming-http-replay) to bootstrap
 a large history or recover after a local fixture reset. URL-encode the match ID
-in both the HTTP path and WebSocket query. On HTTP 429 or socket close 1013,
-retry with backoff and jitter using the last applied sequence.
+in both the HTTP path and WebSocket query. URL parsers normalize the path
+segments `.` and `..`, even when the dots are percent-encoded. For these IDs,
+use the native tRPC `matches.getBalls` query on the `/trpc` endpoint and pass
+the literal ID as `matchId`. Both IDs also work in the WebSocket query.
+
+Retry with backoff and jitter after an upgrade returns HTTP 429 or a socket
+closes with code 1013. The standard `WebSocket` API does not expose the
+handshake status. With that API, also back off and retry when the handshake
+fails before the socket opens (for example, an error followed by close code
+1006). Use the last applied sequence as `since` on each retry.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 Run `pnpm test:realtime` with local Redis and a disposable PostgreSQL database
 after generating migrations. The command builds the services, uses a temporary

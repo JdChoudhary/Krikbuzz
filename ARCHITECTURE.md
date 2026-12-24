@@ -86,14 +86,25 @@ numbers. Disconnect readers before a reset and bootstrap again from HTTP.
 
 ### Capacity limits
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:5d845ab54f0667e204d2329a3e10c3814d63889b2ee89bdceef8e4d7ac6a8c10 -->
+
 Each API and gateway process limits simultaneous connections and upgrade rate
 before opening upstream tunnels or starting database work. Each gateway holds
 up to 500 active match rooms. Match lookups, live checks and replay pages
 share four concurrent reads, a 128-entry queue and a rolling one-second rate
 limit. Head repair has one separate batched query in flight at most. Excess
-upgrades receive HTTP 429 and excess room or read requests close with 1013.
+upgrades receive HTTP 429. The gateway closes a socket with code 1013 if it
+needs a new room when the room limit is reached, or if a match lookup or
+replay read hits a full queue. If the queue is full during live verification,
+the gateway logs `Live verification deferred` and leaves sockets open at that
+point. Periodic head repair catches up on missed deliveries. Monitor this
+warning as well as 1013 closes for signs of read overload.
 Size the [per-process limits](README.md#live-websocket-feed) across all replicas
 to leave database capacity for scoring and HTTP reads.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 The API forwards `/ws` upgrades for single-origin development. In production
 a reverse proxy can route `/ws` directly to gateway replicas and the remaining
