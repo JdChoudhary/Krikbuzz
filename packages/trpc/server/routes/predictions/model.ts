@@ -5,6 +5,7 @@ export const predictionBucketSchema = z.enum(PREDICTION_BUCKETS);
 
 export const submitPredictionInputSchema = z.object({
   matchId: z.string().min(1),
+  inningsId: z.string().uuid().optional(),
   cycleStart: z.number().int().nonnegative().optional(),
   innings: z.number().int().min(1),
   over: z.number().int().min(0),
@@ -31,7 +32,7 @@ export const leaderboardInputSchema = z.object({
 
 export const leaderboardEntryOutputSchema = z.object({
   rank: z.number().int(),
-  userId: z.string(),
+  entryId: z.string(),
   name: z.string(),
   totalPoints: z.number().int(),
   predictionsCount: z.number().int(),

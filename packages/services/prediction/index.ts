@@ -13,6 +13,7 @@ export class PredictionService {
     const [row] = await db
       .select({
         title: matches.title,
+        inningsId: innings.id,
         status: matches.status,
         innings: matches.currentInnings,
         cycleStart: matches.cycleStart,
@@ -21,6 +22,14 @@ export class PredictionService {
         saved: predictions.bucket,
       })
       .from(matches)
+      .leftJoin(
+        innings,
+        and(
+          eq(innings.matchId, matches.id),
+          eq(innings.cycleStart, matches.cycleStart),
+          eq(innings.inningsNumber, matches.currentInnings),
+        ),
+      )
       .leftJoin(
         balls,
         and(
@@ -82,6 +91,25 @@ export class PredictionService {
       }
       if (input.innings !== match.currentInnings) {
         throw new ServiceError("Innings is not active", 409, "INNINGS_NOT_ACTIVE");
+      }
+      // Older window clients only sent cycleStart, which a seed reset reuses.
+      if (input.inningsId || (match.seedOwned && input.cycleStart !== undefined)) {
+        const [current] = await tx
+          .select({ id: innings.id })
+          .from(innings)
+          .where(
+            and(
+              eq(innings.matchId, match.id),
+              eq(innings.cycleStart, match.cycleStart),
+              eq(innings.inningsNumber, input.innings),
+            ),
+          );
+        if (!input.inningsId || current?.id !== input.inningsId)
+          throw new ServiceError(
+            "This fixture has changed. Refresh the prediction window.",
+            409,
+            "FIXTURE_CHANGED",
+          );
       }
       // Even a wide on the first delivery closes the window. The sequence
       // at the locked match head identifies the last over that started.
@@ -147,7 +175,7 @@ export class PredictionService {
   async getLeaderboard(matchId: string, limit = 50): Promise<LeaderboardEntry[]> {
     const rows = await db
       .select({
-        userId: matchUserStats.userId,
+        entryId: matchUserStats.id,
         name: user.name,
         totalPoints: matchUserStats.totalPoints,
         predictionsCount: matchUserStats.predictionsCount,

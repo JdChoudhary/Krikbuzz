@@ -28,6 +28,7 @@ export interface SubmitPredictionInput {
   matchId: string;
   userId: string;
   cycleStart?: number;
+  inningsId?: string;
   /** 1-based innings number. */
   innings: number;
   /** 0-based over number being predicted. */
@@ -37,7 +38,7 @@ export interface SubmitPredictionInput {
 
 export interface LeaderboardEntry {
   rank: number;
-  userId: string;
+  entryId: string;
   name: string;
   totalPoints: number;
   predictionsCount: number;

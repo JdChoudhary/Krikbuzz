@@ -55,7 +55,7 @@ export function LeaderboardPanel({
           {rows.map((row) => (
             <li
               className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-2.5 first:pt-1 last:pb-0"
-              key={row.userId}
+              key={row.entryId}
             >
               <span
                 className={`grid size-7 shrink-0 place-items-center rounded-full text-[11px] font-bold tabular-nums ${rankTone(row.rank)}`}

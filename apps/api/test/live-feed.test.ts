@@ -6,7 +6,13 @@ import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { db, eq, user } from "@repo/database";
-import { BallService, DemoService, MatchService, matchModel } from "@repo/services";
+import {
+  recoverClosedOvers,
+  BallService,
+  DemoService,
+  MatchService,
+  matchModel,
+} from "@repo/services";
 import { app } from "../src/server";
 
 const matches = new MatchService();
@@ -349,14 +355,20 @@ test("HTTP replay, scoreboard and bearer permissions for simulation", async (t) 
         [id],
       );
       const path = api + "/matches/" + encodeURIComponent(id);
-      const submit = (token: string, bucket: string, over = 0, cycleStart?: number) =>
+      const submit = (
+        token: string,
+        bucket: string,
+        over = 0,
+        cycleStart?: number,
+        inningsId?: string,
+      ) =>
         fetch(path + "/predictions", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             ...(token ? { Authorization: "Bearer " + token } : {}),
           },
-          body: JSON.stringify({ innings: 1, over, bucket, cycleStart }),
+          body: JSON.stringify({ innings: 1, over, bucket, cycleStart, inningsId }),
         });
       const standings = async () => {
         const response = await fetch(path + "/leaderboard");
@@ -364,7 +376,7 @@ test("HTTP replay, scoreboard and bearer permissions for simulation", async (t) 
         return (await response.json()) as {
           rank: number;
           totalPoints: number;
-          userId: string;
+          entryId: string;
           predictionsCount: number;
           correctPredictions: number;
         }[];
@@ -386,7 +398,9 @@ test("HTTP replay, scoreboard and bearer permissions for simulation", async (t) 
         );
         assert.equal(response.status, 200);
         return (
-          (await response.json()) as { result: { data: { over: number; saved: string | null } } }
+          (await response.json()) as {
+            result: { data: { over: number; saved: string | null; inningsId: string } };
+          }
         ).result.data;
       };
       assert.equal((await window()).saved, "11+");
@@ -415,6 +429,9 @@ test("HTTP replay, scoreboard and bearer permissions for simulation", async (t) 
       assert.deepEqual(await standings(), []);
       await balls.appendBall({ matchId: id, runs: 0 });
       const first = await standings();
+      assert.ok(
+        first.every((row) => !("userId" in row) && row.entryId && row.entryId !== fan.user.id),
+      );
       assert.deepEqual(
         first.map((r) => [r.rank, r.totalPoints, r.correctPredictions]),
         [
@@ -424,10 +441,54 @@ test("HTTP replay, scoreboard and bearer permissions for simulation", async (t) 
         ],
       );
       for (let i = 0; i < 6; i++) await balls.appendBall({ matchId: id, runs: 1 });
-      const updated = (await standings()).find((r) => r.userId === fan.user.id)!;
+      const updated = (await standings()).find((r) => r.entryId === first[0]!.entryId)!;
       assert.equal(updated.predictionsCount, 2);
       assert.equal(updated.totalPoints, 20);
+
+      // A legacy writer advances both the match and the innings without settlement.
+      assert.equal((await submit(fan.token, "0-5", 2)).status, 200);
+      await pool.query(
+        `insert into balls(match_id,innings_id,innings_number,seq,over_number,ball_in_over)
+        select match_id,id,1,13+n,2,n from innings cross join generate_series(1,6) n
+        where match_id=$1`,
+        [id],
+      );
+      await pool.query("update innings set legal_balls=18 where match_id=$1", [id]);
+      await pool.query("update matches set current_seq=19 where id=$1", [id]);
+      assert.equal((await standings())[0]?.totalPoints, 20);
+      await Promise.all([recoverClosedOvers(), recoverClosedOvers()]);
+      await recoverClosedOvers();
+      assert.equal((await standings())[0]?.totalPoints, 30);
+
+      assert.equal((await submit(fan.token, "0-5", 3)).status, 200);
+      await balls.appendBall({ matchId: id, runs: 1 });
+      assert.equal((await submit(fan.token, "0-5", 4)).status, 200);
+      await recoverClosedOvers();
+      assert.equal((await standings())[0]?.totalPoints, 30);
+      await matches.updateStatus(id, "completed");
+      await recoverClosedOvers();
+      assert.equal((await standings())[0]?.totalPoints, 40);
       assert.deepEqual(await (await fetch(match + "/leaderboard")).json(), []);
+      // Replace a fresh fixture twice under the same ID and cycle.
+      const replaceFixture = async () => {
+        await pool.query("delete from matches where id=$1", [id]);
+        await pool.query(
+          "insert into matches(id,title,home_team,away_team,status,seed_owned) values ($1,'Test','A','B','live',true)",
+          [id],
+        );
+        await pool.query(
+          "insert into innings(match_id,innings_number,batting_team,bowling_team) values ($1,1,'A','B')",
+          [id],
+        );
+        return (await window()).inningsId;
+      };
+      await pool.query("delete from outbox_events where match_id=$1", [id]);
+      const previous = await replaceFixture();
+      const replacement = await replaceFixture();
+      assert.notEqual(previous, replacement);
+      assert.equal((await submit(fan.token, "0-5", 0, 0, previous)).status, 409);
+      assert.equal((await submit(fan.token, "0-5", 0, 0)).status, 409);
+      assert.equal((await submit(fan.token, "0-5", 0, 0, replacement)).status, 200);
     },
   );
   const login = await postAuth("login", JSON.stringify(credentials));

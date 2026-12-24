@@ -36,6 +36,7 @@ export const predictionsRouter = router({
         return await predictionService.submitPrediction({
           matchId: decodeMatchId(ctx.req.baseUrl, input.matchId),
           userId: ctx.user.id,
+          inningsId: input.inningsId,
           cycleStart: input.cycleStart,
           innings: input.innings,
           over: input.over,

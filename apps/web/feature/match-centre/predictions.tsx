@@ -12,7 +12,7 @@ type Target = NonNullable<ReturnType<typeof usePredictionWindow>["data"]>;
 
 function Pick({ matchId, target }: { matchId: string; target: Target }) {
   const [selected, onSelect] = useState<PredictionBucket | null>(null);
-  const { submitPrediction, isPending, error } = useSubmitPrediction();
+  const { submitPrediction, resetError, isPending, error } = useSubmitPrediction();
   const { innings, over, cycleStart, saved } = target;
   return (
     <PredictionPanel
@@ -21,17 +21,25 @@ function Pick({ matchId, target }: { matchId: string; target: Target }) {
       matchStatus={target.status}
       savedForNextOver={saved ? { bucket: saved, over } : null}
       selected={selected}
-      onSelect={onSelect}
+      onSelect={(bucket) => {
+        resetError();
+        onSelect(bucket);
+      }}
       pending={isPending}
       error={error?.message ?? null}
       onSubmit={(event) => {
         event.preventDefault();
         if (selected && !isPending)
-          void submitPrediction({ matchId, innings, over, cycleStart, bucket: selected }).catch(
-            () => {
-              /* Mutation error is displayed in the form. */
-            },
-          );
+          void submitPrediction({
+            matchId,
+            innings,
+            over,
+            cycleStart,
+            inningsId: target.inningsId ?? undefined,
+            bucket: selected,
+          }).catch(() => {
+            /* Mutation error is displayed in the form. */
+          });
       }}
     />
   );
@@ -47,7 +55,7 @@ function FanPicks({ matchId }: { matchId: string }) {
         {data.title} · Innings {data.innings}
       </p>
       <Pick
-        key={[matchId, data.cycleStart, data.innings, data.over].join(":")}
+        key={[matchId, data.cycleStart, data.inningsId, data.innings, data.over].join(":")}
         matchId={matchId}
         target={data}
       />

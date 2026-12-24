@@ -32,6 +32,7 @@ export const useSubmitPrediction = () => {
 
   return {
     submitPrediction: mutation.mutateAsync,
+    resetError: mutation.reset,
     error: mutation.error,
     isError: mutation.isError,
     isPending: mutation.isPending,
