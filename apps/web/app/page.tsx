@@ -1,13 +1,13 @@
-import { api } from "@/trpc/server";
+import type { Metadata } from "next";
 
-export default async function Home() {
-  const { status } = await api.health.getHealth.query();
-  return (
-    <main className="min-h-screen min-w-screen flex justify-center items-center">
-      <div>
-        <h1 className="text-3xl">Krikbuzz - Stream in Style</h1>
-        <h2>Server Status: {status}</h2>
-      </div>
-    </main>
-  );
+import { HomePage } from "@/feature/home";
+
+export const metadata: Metadata = {
+  title: "Krikbuzz Live — Every ball, live",
+  description:
+    "Follow live cricket scores, ball-by-ball commentary, fan predictions, leaderboards and AI answers for every match.",
+};
+
+export default function Home() {
+  return <HomePage />;
 }
