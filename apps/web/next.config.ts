@@ -5,7 +5,7 @@ import type { NextConfig } from "next";
 const apiOrigin = (process.env.API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@repo/trpc"],
+  transpilePackages: ["@repo/trpc", "@repo/realtime"],
   turbopack: {
     root: path.join(__dirname, "../.."),
   },

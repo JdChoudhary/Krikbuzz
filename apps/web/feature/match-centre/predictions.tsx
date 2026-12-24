@@ -63,13 +63,12 @@ function FanPicks({ matchId }: { matchId: string }) {
   );
 }
 
-export function Predictions({ matchId }: { matchId: string }) {
+export function PredictionSection({ matchId }: { matchId: string }) {
   const { data: session, isPending } = authClient.useSession();
-  const board = useLeaderboard(matchId);
   const redirect = "/matches/" + encodeURIComponent(matchId) + "/predictions";
   return (
-    <main className="mx-auto max-w-2xl space-y-5 px-4 py-8">
-      <h1 className="text-2xl font-bold tracking-tight">Over predictions</h1>
+    <div id="predictions">
+      {" "}
       {isPending ? (
         <p role="status">Checking sign-in…</p>
       ) : session ? (
@@ -85,6 +84,16 @@ export function Predictions({ matchId }: { matchId: string }) {
           to predict the next over and earn points.
         </p>
       )}
+    </div>
+  );
+}
+
+export function Predictions({ matchId }: { matchId: string }) {
+  const board = useLeaderboard(matchId);
+  return (
+    <main className="mx-auto max-w-2xl space-y-5 px-4 py-8">
+      <h1 className="text-2xl font-bold tracking-tight">Over predictions</h1>
+      <PredictionSection matchId={matchId} />
       <LeaderboardPanel
         rows={board.leaderboard}
         isLoading={board.isLoading}

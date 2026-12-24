@@ -1,6 +1,10 @@
 import type { RouterOutputs } from "@repo/trpc/client";
 
+export type MatchSummary = RouterOutputs["matches"]["list"][number];
+export type Scoreboard = RouterOutputs["matches"]["getScoreboard"];
+export type BallItem = RouterOutputs["matches"]["getBalls"]["balls"][number] & {commentary?:string};
 export type LeaderboardRow = RouterOutputs["predictions"]["leaderboard"][number];
+export type ChatMessage = RouterOutputs["chat"]["list"][number];
 
 export type PredictionBucket = "0-5" | "6-10" | "11+";
 
@@ -9,5 +13,3 @@ export const PREDICTION_BUCKETS: { value: PredictionBucket; label: string }[] = 
   { value: "6-10", label: "6–10 runs" },
   { value: "11+", label: "11+ runs" },
 ];
-
-export type ChatMessage = RouterOutputs["chat"]["list"][number];

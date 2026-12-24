@@ -72,7 +72,6 @@ export function PredictionPanel({
     <section
       aria-labelledby="prediction-heading"
       className="scroll-mt-32 rounded-2xl border bg-card p-4 shadow-sm sm:p-5"
-      id="predictions"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold tracking-tight" id="prediction-heading">

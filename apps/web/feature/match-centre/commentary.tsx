@@ -4,8 +4,7 @@ import { useState } from "react";
 import { useAskMatch, useCommentary } from "~/hooks/api/ai";
 import { AskPanel } from "./components/ask-panel";
 
-export function MatchCommentary({ matchId }: { matchId: string }) {
-  const feed = useCommentary(matchId);
+export function MatchQuestions({ matchId }: { matchId: string }) {
   const { askMatch, answer, isPending, error, reset } = useAskMatch();
   const [question, setQuestion] = useState("");
   function submit(value: string) {
@@ -14,6 +13,25 @@ export function MatchCommentary({ matchId }: { matchId: string }) {
     askMatch({ matchId, question: value.trim() });
   }
   return (
+    <AskPanel
+      question={question}
+      onQuestionChange={setQuestion}
+      onSuggest={submit}
+      onReset={reset}
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit(question);
+      }}
+      pending={isPending}
+      error={error?.message ?? null}
+      answer={answer}
+    />
+  );
+}
+
+export function MatchCommentary({ matchId }: { matchId: string }) {
+  const feed = useCommentary(matchId);
+  return (
     <main className="mx-auto max-w-2xl space-y-5 px-4 py-8">
       <header>
         <p className="break-words text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -21,19 +39,7 @@ export function MatchCommentary({ matchId }: { matchId: string }) {
         </p>
         <h1 className="text-2xl font-bold tracking-tight">Match commentary</h1>
       </header>
-      <AskPanel
-        question={question}
-        onQuestionChange={setQuestion}
-        onSuggest={submit}
-        onReset={reset}
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit(question);
-        }}
-        pending={isPending}
-        error={error?.message ?? null}
-        answer={answer}
-      />
+      <MatchQuestions matchId={matchId} />
       <section aria-labelledby="feed-title" className="rounded-2xl border bg-card p-4 shadow-sm">
         <h2 id="feed-title" className="text-sm font-semibold">
           Ball by ball
