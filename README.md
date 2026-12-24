@@ -41,7 +41,7 @@ pnpm --filter @repo/worker dev
 | `REALTIME_MAX_CONNECTIONS` | `10000` | Pending and active sockets per API or gateway process |
 | `REALTIME_JOINS_PER_SECOND` | `250` | Upgrade tokens per second per API or gateway process, with a one-second burst |
 | `REALTIME_READS_PER_SECOND` | `128` | Combined match lookups, live verification and replay queries per gateway per second |
-| `WORKER_ROLE` | `publisher` | Publish pending broadcasts, simulate only (`simulator`), or run both (`all`) |
+| `WORKER_ROLE` | `publisher` | Run `publisher`, `simulator`, `commentary`, or all three (`all`) |
 
 <!-- coderabbit-ai-generated:v1 -->
 
@@ -81,6 +81,38 @@ schema and channel namespace, and tests 50 sockets across two gateways. It
 also checks replica timing, replay, match isolation and publisher recovery.
 PostgreSQL advisory locks are database-wide, so use a separate test database
 when another simulator is running.
+
+## Commentary and Ask the match
+
+Start the API, worker and web app, then open
+[demo commentary](http://localhost:3000/matches/demo/commentary).
+Use `WORKER_ROLE=all` for the live demo or run `WORKER_ROLE=commentary` as a
+separate worker alongside the publisher and simulator. The page refreshes
+the latest 30 deliveries every two seconds.
+
+- `GET /api/matches/{matchId}/commentary` returns the latest 50 lines in
+  sequence order. With `?since=0&limit=100` it returns the first 100 lines.
+  Continue from the last returned sequence. The limit is 1–200. Fetch the
+  latest page again to see completed lines for previously pending deliveries.
+- `POST /api/matches/{matchId}/ask` accepts `{"question":"Who is the top scorer?"}`
+  and returns `{"answer":"..."}`. Try “What is the current run rate?” or
+  “How many runs in over 3?”. Questions use the current demo cycle and
+  count overs from one. Unsupported questions receive a refusal. A restart
+  during generation returns HTTP 409. Questions and answers are stored.
+
+For model-assisted wording, set all three server-only variables on the API
+and commentary worker. Keep these separate from chat moderation settings.
+
+| Setting | Purpose |
+| --- | --- |
+| `MATCH_LLM_URL` | Full HTTPS OpenAI-compatible chat completions endpoint |
+| `MATCH_LLM_MODEL` | Model identifier |
+| `MATCH_LLM_KEY` | Provider bearer credential |
+
+The model receives delivery phrases for commentary or a supported question
+and verified answer phrases for Q&A. Without configuration, on provider timeout,
+or if wording fails validation, the app renders the facts directly.
+The API and worker use the existing cricket tables. No new migration is needed.
 
 ## Fan chat
 

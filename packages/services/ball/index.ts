@@ -1,7 +1,7 @@
 import { settleOver } from "../prediction/settle";
 import { and, asc, desc, eq, gt, sql } from "@repo/database";
 import { ballEvent } from "@repo/realtime";
-import db, { balls, innings, matches, outbox } from "@repo/database";
+import db, { ballCommentary, balls, innings, matches, outbox } from "@repo/database";
 import { ServiceError } from "../errors";
 import { BALLS_PER_OVER } from "../match/model";
 import {
@@ -147,6 +147,9 @@ export class BallService {
     if (ballInOver === BALLS_PER_OVER || totalWickets >= 10 || chased) {
       await settleOver(tx, ball!);
     }
+
+    // Reserve a durable job. The worker calls the model only after commit.
+    await tx.insert(ballCommentary).values({ matchId: match.id, ballId: ball!.id });
 
     // Never publish before commit or let a failed Redis connection block scoring.
     await tx.insert(outbox).values({

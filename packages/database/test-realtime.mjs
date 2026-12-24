@@ -185,6 +185,12 @@ try {
     return response.json();
   };
 
+  const commentary = run("worker", {
+    WORKER_ROLE: "commentary",
+    MATCH_LLM_URL: undefined,
+    MATCH_LLM_KEY: undefined,
+    MATCH_LLM_MODEL: undefined,
+  });
   const publisher = run("worker", { WORKER_ROLE: "publisher" });
   const simulators = [1, 2].map(() => run("worker", { WORKER_ROLE: "simulator" }));
   await until(() => fans.every((f) => f.balls.length >= 3));
@@ -204,6 +210,19 @@ try {
   );
   console.log("50 fans across two gateways, worst delivery latency (ms)", latency);
   assert.ok(latency < 1000);
+  await until(
+    async () =>
+      (await query("select id from ball_commentary where match_id='demo' and status='ready'"))
+        .length === 3,
+  );
+  const lines = await (await fetch(api + "/matches/demo/commentary?since=0")).json();
+  assert.deepEqual(
+    lines.map((line) => line.ballId),
+    rows.map((row) => row.id),
+  );
+  assert.ok(lines.every((line) => line.content.length > 0 && !line.content.includes("\n")));
+  await stop(commentary);
+  console.log("PASS independent commentary worker and per-delivery history");
   for (let i = 1; i < rows.length; i++) {
     const interval = rows[i].created_at - rows[i - 1].created_at;
     assert.ok(interval >= 2400 && interval <= 3000, "Unexpected simulator cadence: " + interval);
