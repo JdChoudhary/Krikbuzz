@@ -207,6 +207,9 @@ importers:
       '@repo/logger':
         specifier: workspace:*
         version: link:../../packages/logger
+      '@repo/realtime':
+        specifier: workspace:*
+        version: link:../../packages/realtime
       '@repo/trpc':
         specifier: workspace:*
         version: link:../../packages/trpc
