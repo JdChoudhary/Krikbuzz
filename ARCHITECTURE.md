@@ -163,3 +163,23 @@ requires a stored delivery, so picks on an unplayed over earn nothing.
 Standings can lag during a mixed-version rollout. If all updated APIs are
 stopped, recovery resumes when one returns. Draining broadcasts alone does
 not settle picks.
+
+## Match chat
+
+The chat router uses the authenticated fan ID for writes. PostgreSQL serializes
+rate checks and slot reservations per match and fan with an advisory lock.
+A reservation is a hidden chat row. Moderation runs outside the transaction
+with a 3.5-second timeout. Only an approved message becomes visible, in the
+same transaction that adds its broadcast to the outbox. Rejected and failed
+attempts stay hidden in PostgreSQL and retain their rate-limit slots.
+
+Deploy the updated publisher and gateways before enabling chat writes.
+Redis carries a `chat.message` signal with match and message IDs. Each
+subscribed gateway looks up the visible message and author display name
+once per room using a separate bounded read queue. It never sends account
+IDs or moderation reasons. Chat clients use `/ws?matchId=demo&stream=chat`.
+The default ball stream and its sequence cursor remain independent.
+
+The client refreshes history after `chat.ready`, merges incoming messages
+by UUID and refreshes every 15 seconds while visible to repair missed signals.
+History covers the latest 50 messages by default.
