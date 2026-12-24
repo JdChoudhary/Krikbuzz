@@ -183,3 +183,27 @@ The default ball stream and its sequence cursor remain independent.
 The client refreshes history after `chat.ready`, merges incoming messages
 by UUID and refreshes every 15 seconds while visible to repair missed signals.
 History covers the latest 50 messages by default.
+
+## Commentary and grounded answers
+
+The delivery transaction reserves a pending `ball_commentary` row alongside
+the ball and broadcast. The unique ball ID prevents duplicate lines. A
+commentary worker claims up to four pending rows using `SKIP LOCKED`, setting
+`updated_at` to a lease deadline 15 seconds ahead. It commits before calling
+the provider. Each completion must still own the same deadline. A paused
+replica cannot overwrite another worker's result. Once per minute the worker
+also fills up to 100 missing jobs for historical or older writers. Commentary
+reads can immediately derive a line from each ball while work is pending.
+The ball stream and its replay cursor stay independent of generation.
+
+Ask reads one repeatable-read snapshot of the match, innings and current
+cycle deliveries. It recognizes whole questions and calculates statistics
+locally. Batter totals exclude extras. Bowler totals exclude run-outs.
+Run rates use legal balls. Results require two completed innings. Missing
+or unsupported facts produce a refusal without contacting a provider.
+
+The model assembles a single line from verified phrases. The server accepts
+only exact combinations and falls back to deterministic wording after
+3.5 seconds or invalid output. Model calls run outside database transactions.
+The audit insert checks the original match creation time and cycle so a late
+answer cannot attach to a replacement demo.
