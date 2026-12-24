@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
+import { request } from "node:http";
 import { createServer } from "node:net";
 import { setTimeout as wait } from "node:timers/promises";
 import pg from "pg";
@@ -17,6 +18,7 @@ const observer = new Redis(process.env.REDIS_URL ?? "redis://127.0.0.1:6379", {
   maxRetriesPerRequest: 1,
   retryStrategy: () => null,
 });
+const sender = observer.duplicate();
 let socketError;
 const sockets = [];
 const children = [];
@@ -67,8 +69,38 @@ async function until(condition, timeout = 15000) {
     await wait(20);
   }
 }
+function expectOverload(port) {
+  return new Promise((resolve, reject) => {
+    const req = request({
+      hostname: "127.0.0.1",
+      port,
+      path: "/ws?matchId=demo&since=0",
+      headers: {
+        Connection: "Upgrade",
+        Upgrade: "websocket",
+        "Sec-WebSocket-Version": "13",
+        "Sec-WebSocket-Key": Buffer.from(randomUUID().replaceAll("-", ""), "hex").toString(
+          "base64",
+        ),
+      },
+    });
+    req.on("response", (res) => {
+      res.resume();
+      resolve(res.statusCode);
+    });
+    req.on("upgrade", (_, socket) => {
+      socket.destroy();
+      reject(new Error("Exceeded connection limit"));
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
+
 function watch(port, since, matchId = "demo") {
-  const ws = new WebSocket("ws://127.0.0.1:" + port + "/ws?matchId=" + matchId + "&since=" + since);
+  const ws = new WebSocket(
+    "ws://127.0.0.1:" + port + "/ws?matchId=" + encodeURIComponent(matchId) + "&since=" + since,
+  );
   const balls = [];
   ws.onmessage = (e) => {
     try {
@@ -103,8 +135,12 @@ try {
   await query(
     "insert into matches(id,title,home_team,away_team,status,overs_per_innings,total_innings) values ('demo','Test','India','Australia','live',1,1)",
   );
-  for (const port of [first, second]) run("realtime", { REALTIME_PORT: String(port) });
-  run("api");
+  for (const port of [first, second])
+    run("realtime", {
+      REALTIME_PORT: String(port),
+      REALTIME_MAX_CONNECTIONS: port === first ? "26" : "100",
+    });
+  run("api", { REALTIME_MAX_CONNECTIONS: "1" });
   for (const address of [
     api + "/health",
     ...[first, second].map((port) => "http://127.0.0.1:" + port + "/ready"),
@@ -124,6 +160,9 @@ try {
     watch(i === 0 ? apiPort : i % 2 ? first : second, 0),
   );
   await until(() => fans.every((f) => f.ws.readyState === 1));
+  assert.equal(await expectOverload(apiPort), 429);
+  assert.equal(await expectOverload(first), 429);
+  console.log("PASS connection budgets at both WebSocket entry points");
   const signup = await fetch(api + "/auth/signup", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -218,11 +257,53 @@ try {
   await query("update matches set current_seq=1026 where id='history'");
   await until(() => long.balls.at(-1)?.seq === 1026);
   assert.ok(active.every((f) => f.balls.at(-1).seq === live.seq));
+  // A delayed publisher sends a valid old event before and after the replacement
+  // reaches the same sequence. Only the new UUID may ever reach the fan.
+  const legacyId = "IPL: भारत & 50% " + "x".repeat(70);
+  const topic = schema + ":match:" + encodeURIComponent(legacyId);
+  await client.query(
+    "insert into matches(id,title,home_team,away_team,status) values ($1,'Test','A','B','live')",
+    [legacyId],
+  );
+  const legacy = watch(second, 0, legacyId);
+  const stale = JSON.stringify({ ...full.balls[0], type: "ball", matchId: legacyId });
+  await until(async () => (await sender.publish(topic, stale)) === 1);
+  await wait(100);
+  assert.equal(legacy.balls.length, 0);
+  const {
+    rows: [replacement],
+  } = await client.query(
+    `with inning as (
+       insert into innings(match_id,innings_number,batting_team,bowling_team)
+       values($1,1,'A','B') returning id
+     ), updated as (update matches set current_seq=1 where id=$1)
+     insert into balls(match_id,innings_id,innings_number,seq,over_number,ball_in_over)
+     select $1,id,1,1,0,1 from inning returning id`,
+    [legacyId],
+  );
+  await sender.publish(topic, stale);
+  await until(() => legacy.balls.length === 1);
+  assert.equal(legacy.balls[0].id, replacement.id);
+  const legacyHistory = await (
+    await fetch(api + "/matches/" + encodeURIComponent(legacyId) + "/balls?since=0")
+  ).json();
+  assert.equal(legacyHistory.balls[0].id, replacement.id);
+  const board = await (
+    await fetch(api + "/matches/" + encodeURIComponent(legacyId) + "/scoreboard")
+  ).json();
+  assert.equal(board.matchId, legacyId);
+  const input = encodeURIComponent(JSON.stringify({ matchId: legacyId, since: 0 }));
+  const native = await (
+    await fetch("http://127.0.0.1:" + apiPort + "/trpc/matches.getBalls?input=" + input)
+  ).json();
+  assert.equal(native.result.data.balls[0].id, replacement.id);
+  console.log("PASS delayed publisher after reset and legacy match IDs");
   if (socketError) throw socketError;
   console.log("PASS paged replay, room isolation and missed Redis notification recovery");
 } finally {
   for (const { ws } of sockets) ws.close();
   await Promise.all(children.map(stop));
+  sender.disconnect();
   observer.disconnect();
   try {
     await query("DROP SCHEMA " + schema + " CASCADE");

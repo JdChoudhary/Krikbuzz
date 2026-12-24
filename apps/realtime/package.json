@@ -8,7 +8,8 @@
     "start": "node dist/index.js",
     "build": "tsc --noEmit && tsup",
     "typecheck": "tsc --noEmit",
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit",
+    "test": "tsx --test test/budget.test.ts"
   },
   "dependencies": {
     "ws": "^8.18.3",

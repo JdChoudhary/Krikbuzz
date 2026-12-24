@@ -9,7 +9,7 @@
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "check-types": "turbo run check-types",
-    "test:realtime": "pnpm --filter @repo/api --filter @repo/gateway --filter @repo/worker build && dotenv -- node packages/database/test-realtime.mjs"
+    "test:realtime": "pnpm --filter @repo/api --filter @repo/gateway --filter @repo/worker build && pnpm --filter @repo/gateway test && dotenv -- node packages/database/test-realtime.mjs"
   },
   "devDependencies": {
     "prettier": "^3.7.4",
