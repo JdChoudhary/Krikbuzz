@@ -7,7 +7,7 @@ const rawBaseUrl =
   "http://localhost:8000";
 
 // The API URL may include the tRPC path; Better Auth lives at the origin.
-const baseURL = rawBaseUrl.replace(/\/api\/trpc\/?$/, "").replace(/\/$/, "");
+const baseURL = rawBaseUrl.replace(/\/(?:api\/)?trpc\/?$/, "").replace(/\/$/, "");
 
 export const authClient = createAuthClient({
   baseURL,
