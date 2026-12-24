@@ -6,3 +6,4 @@ export { MAX_REPLAY_BALLS } from "./ball/model";
 export { DemoService } from "./demo";
 export { PredictionService } from "./prediction";
 export { PREDICTION_BUCKETS } from "./prediction/model";
+export { recoverClosedOvers } from "./prediction/settle";

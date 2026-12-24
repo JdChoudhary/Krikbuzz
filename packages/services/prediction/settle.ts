@@ -1,10 +1,22 @@
-import db, { and, balls, eq, matchUserStats, predictions, sql } from "@repo/database";
+import db, {
+  and,
+  balls,
+  eq,
+  innings,
+  matches,
+  matchUserStats,
+  predictions,
+  sql,
+} from "@repo/database";
 import { bucketForRuns, pointsForPrediction } from "./model";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-// Called only by the delivery transaction that closes an over or innings.
-export async function settleOver(tx: Tx, ball: typeof balls.$inferSelect) {
+type Over = Pick<
+  typeof balls.$inferSelect,
+  "matchId" | "cycleStart" | "inningsNumber" | "overNumber"
+>;
+export async function settleOver(tx: Tx, ball: Over) {
   const { matchId, inningsNumber, overNumber, cycleStart } = ball;
   const overBalls = await tx
     .select({ runs: balls.runs })
@@ -44,4 +56,39 @@ export async function settleOver(tx: Tx, ball: typeof balls.$inferSelect) {
         correct_predictions = stats.correct_predictions + excluded.correct_predictions,
         updated_at = now()
     `);
+}
+
+// Legacy writers can commit the closing delivery without awarding picks.
+// A consistent snapshot prevents a local fixture replacement from changing
+// the history between detection and settlement.
+export async function recoverClosedOvers() {
+  await db.transaction(
+    async (tx) => {
+      const {
+        rows: [lock],
+      } = await tx.execute<{ acquired: boolean }>(
+        sql`SELECT pg_try_advisory_xact_lock(71433, 1) AS acquired`,
+      );
+      if (!lock?.acquired) return;
+      const closed = await tx.execute<Over>(sql`
+      WITH pending AS (
+        SELECT DISTINCT match_id, cycle_start, innings, "over"
+        FROM ${predictions} WHERE scored = false
+      )
+      SELECT p.match_id AS "matchId", p.cycle_start AS "cycleStart",
+        p.innings AS "inningsNumber", p."over" AS "overNumber"
+      FROM pending p
+      JOIN ${innings} i ON i.match_id=p.match_id AND i.cycle_start=p.cycle_start
+        AND i.innings_number=p.innings
+      JOIN ${matches} m ON m.id=p.match_id
+      WHERE (i.legal_balls >= (p."over"+1)*6 OR i.status='completed'
+        OR (m.cycle_start=p.cycle_start AND m.status='completed'))
+        AND EXISTS (SELECT 1 FROM ${balls} b WHERE b.innings_id=i.id AND b.over_number=p."over")
+      ORDER BY p.match_id, p.cycle_start, p.innings, p."over"
+      LIMIT 25
+    `);
+      for (const over of closed.rows) await settleOver(tx, over);
+    },
+    { isolationLevel: "repeatable read" },
+  );
 }
