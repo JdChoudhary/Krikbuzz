@@ -117,21 +117,25 @@ export function PredictionPanel({
             {PREDICTION_BUCKETS.map((bucket) => {
               const active = savedForNextOver.bucket === bucket.value;
               return (
-                <button
-                  aria-checked={active}
-                  className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border px-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                    active
-                      ? "border-sky-500 bg-sky-500/10 text-sky-700 dark:text-sky-400"
-                      : "border-input bg-background text-muted-foreground"
-                  }`}
-                  disabled
+                <label
                   key={bucket.value}
-                  role="radio"
-                  type="button"
+                  className={
+                    active
+                      ? "flex min-h-11 items-center justify-center gap-1 rounded-xl border border-sky-500 bg-sky-500/10 text-xs font-semibold text-sky-700 dark:text-sky-400"
+                      : "flex min-h-11 items-center justify-center rounded-xl border text-xs font-semibold text-muted-foreground"
+                  }
                 >
+                  <input
+                    type="radio"
+                    name="savedBucket"
+                    value={bucket.value}
+                    className="sr-only"
+                    checked={active}
+                    disabled
+                  />
                   {active && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
                   {bucket.label}
-                </button>
+                </label>
               );
             })}
           </div>
@@ -142,22 +146,21 @@ export function PredictionPanel({
             {PREDICTION_BUCKETS.map((bucket) => {
               const active = selected === bucket.value;
               return (
-                <button
-                  aria-checked={active}
-                  aria-label={`${bucket.label} for over ${nextOver + 1}`}
-                  className={`min-h-11 rounded-xl border px-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.98] ${
-                    active
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-input bg-background hover:bg-muted/60"
-                  }`}
-                  disabled={pending}
-                  key={bucket.value}
-                  onClick={() => onSelect(bucket.value)}
-                  role="radio"
-                  type="button"
-                >
-                  {bucket.label}
-                </button>
+                <label key={bucket.value} className="cursor-pointer">
+                  <input
+                    type="radio"
+                    name="bucket"
+                    value={bucket.value}
+                    className="peer sr-only"
+                    aria-label={bucket.label + " for over " + (nextOver + 1)}
+                    checked={active}
+                    disabled={pending}
+                    onChange={() => onSelect(bucket.value)}
+                  />
+                  <span className="flex min-h-11 items-center justify-center rounded-xl border border-input px-2 text-sm font-semibold transition-colors peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-wait">
+                    {bucket.label}
+                  </span>
+                </label>
               );
             })}
           </div>
