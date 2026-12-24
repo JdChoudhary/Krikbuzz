@@ -147,3 +147,19 @@ an adjacent bucket earns 3 and the remaining bucket earns 0. An over that
 never starts awards nothing. Standings become readable before the outbox
 publisher sends the ball. Ties use exact picks, then scored picks, then
 earlier update time and user ID. A new demo cycle starts with empty standings.
+
+### Recovering missed settlements
+
+Deploy the updated API before accepting picks and keep at least one updated
+API process running while replacing simulators. Older writers can broadcast a
+closing ball without awarding points. At startup and every 10 seconds, API
+processes try a PostgreSQL transaction advisory lock. The winner checks for
+unscored picks on closed overs across cycles and repairs up to 25 overs in
+one repeatable-read transaction. It uses the same scoring logic as a live
+delivery. Retries leave previously awarded totals unchanged.
+
+A manually completed match also closes its last partial over. Recovery
+requires a stored delivery, so picks on an unplayed over earn nothing.
+Standings can lag during a mixed-version rollout. If all updated APIs are
+stopped, recovery resumes when one returns. Draining broadcasts alone does
+not settle picks.
