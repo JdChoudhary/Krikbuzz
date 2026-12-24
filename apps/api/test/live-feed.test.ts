@@ -340,6 +340,96 @@ test("HTTP replay, scoreboard and bearer permissions for simulation", async (t) 
   assert.equal(signup.status, 201);
   const fan = (await signup.json()) as { token: string; user: { id: string } };
   assert.ok(fan.token);
+  await t.test(
+    "next-over picks lock on a wide and settle exactly once at six legal balls",
+    async () => {
+      const id = "picks %20";
+      await pool.query(
+        "insert into matches(id,title,home_team,away_team,status) values ($1,'Test','A','B','live')",
+        [id],
+      );
+      const path = api + "/matches/" + encodeURIComponent(id);
+      const submit = (token: string, bucket: string, over = 0, cycleStart?: number) =>
+        fetch(path + "/predictions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: "Bearer " + token } : {}),
+          },
+          body: JSON.stringify({ innings: 1, over, bucket, cycleStart }),
+        });
+      const standings = async () => {
+        const response = await fetch(path + "/leaderboard");
+        assert.equal(response.status, 200);
+        return (await response.json()) as {
+          rank: number;
+          totalPoints: number;
+          userId: string;
+          predictionsCount: number;
+          correctPredictions: number;
+        }[];
+      };
+      assert.equal((await submit("", "0-5")).status, 401);
+      assert.equal((await submit(fan.token, "invalid")).status, 400);
+      assert.equal((await submit(fan.token, "0-5", 2)).status, 409);
+      assert.equal((await submit(fan.token, "0-5", 0, 99)).status, 409);
+      const attempts = await Promise.all(
+        [submit(fan.token, "11+"), submit(fan.token, "11+")].map(async (r) => (await r).status),
+      );
+      assert.deepEqual(attempts.sort(), [200, 409]);
+      const window = async () => {
+        const response = await fetch(
+          origin +
+            "/trpc/predictions.window?input=" +
+            encodeURIComponent(JSON.stringify({ matchId: id })),
+          { headers: { Authorization: "Bearer " + fan.token } },
+        );
+        assert.equal(response.status, 200);
+        return (
+          (await response.json()) as { result: { data: { over: number; saved: string | null } } }
+        ).result.data;
+      };
+      assert.equal((await window()).saved, "11+");
+      const accepted = await pool.query("select bucket from predictions where match_id=$1", [id]);
+      assert.equal(accepted.rowCount, 1);
+      assert.equal(accepted.rows[0].bucket, "11+");
+      const signUpFan = async () => {
+        const response = await postAuth(
+          "signup",
+          JSON.stringify({
+            name: "Other Fan",
+            email: randomUUID() + "@example.com",
+            password: randomUUID(),
+          }),
+        );
+        assert.equal(response.status, 201);
+        return ((await response.json()) as { token: string }).token;
+      };
+      assert.equal((await submit(await signUpFan(), "6-10")).status, 200);
+      assert.equal((await submit(await signUpFan(), "0-5")).status, 200);
+      await balls.appendBall({ matchId: id, deliveryType: "wide", runs: 1 });
+      assert.equal((await submit(fan.token, "0-5")).status, 409);
+      assert.equal((await window()).over, 1);
+      assert.equal((await submit(fan.token, "6-10", 1)).status, 200);
+      for (let i = 0; i < 5; i++) await balls.appendBall({ matchId: id, runs: 2 });
+      assert.deepEqual(await standings(), []);
+      await balls.appendBall({ matchId: id, runs: 0 });
+      const first = await standings();
+      assert.deepEqual(
+        first.map((r) => [r.rank, r.totalPoints, r.correctPredictions]),
+        [
+          [1, 10, 1],
+          [2, 3, 0],
+          [3, 0, 0],
+        ],
+      );
+      for (let i = 0; i < 6; i++) await balls.appendBall({ matchId: id, runs: 1 });
+      const updated = (await standings()).find((r) => r.userId === fan.user.id)!;
+      assert.equal(updated.predictionsCount, 2);
+      assert.equal(updated.totalPoints, 20);
+      assert.deepEqual(await (await fetch(match + "/leaderboard")).json(), []);
+    },
+  );
   const login = await postAuth("login", JSON.stringify(credentials));
   assert.equal(login.status, 200);
   assert.equal(((await login.json()) as { user: { id: string } }).user.id, fan.user.id);
