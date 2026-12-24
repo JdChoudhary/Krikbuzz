@@ -7,3 +7,4 @@ export { DemoService } from "./demo";
 export { PredictionService } from "./prediction";
 export { PREDICTION_BUCKETS } from "./prediction/model";
 export { recoverClosedOvers } from "./prediction/settle";
+export { ChatService } from "./chat";
