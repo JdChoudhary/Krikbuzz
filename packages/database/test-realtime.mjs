@@ -212,9 +212,16 @@ try {
   assert.ok(pending.some((row) => row.payload.seq === missed.seq));
   await until(() => fans.slice(1).every((f) => f.balls.at(-1)?.seq === missed.seq));
   assert.ok(!published.has(missed.seq));
-  run("worker", { WORKER_ROLE: "publisher" });
+  // Omit the role even if the developer's environment enables the simulator.
+  run("worker", { WORKER_ROLE: undefined });
   await until(() => published.has(missed.seq));
-  console.log("PASS durable outbox and recovery after publisher restart");
+  await until(async () => (await query("select id from outbox_events limit 1")).length === 0);
+  await wait(3000); // Past the next eligible simulator tick.
+  assert.equal(
+    (await query("select current_seq from matches where id='demo'"))[0].current_seq,
+    missed.seq,
+  );
+  console.log("PASS default worker drains the outbox without scoring");
 
   let last = missed;
   for (let i = 0; i < 30 && !last?.matchCompleted; i++) last = await simulate();
@@ -259,7 +266,7 @@ try {
   assert.ok(active.every((f) => f.balls.at(-1).seq === live.seq));
   // A delayed publisher sends a valid old event before and after the replacement
   // reaches the same sequence. Only the new UUID may ever reach the fan.
-  const legacyId = "IPL: भारत & 50% " + "x".repeat(70);
+  const legacyId = "IPL: भारत & 50% %2F " + "x".repeat(70);
   const topic = schema + ":match:" + encodeURIComponent(legacyId);
   await client.query(
     "insert into matches(id,title,home_team,away_team,status) values ($1,'Test','A','B','live')",
@@ -298,6 +305,22 @@ try {
   ).json();
   assert.equal(native.result.data.balls[0].id, replacement.id);
   console.log("PASS delayed publisher after reset and legacy match IDs");
+  for (const matchId of [".", ".."]) {
+    await client.query(
+      "insert into matches(id,title,home_team,away_team,status) values ($1,'Test','A','B','live')",
+      [matchId],
+    );
+    const input = encodeURIComponent(JSON.stringify({ matchId }));
+    for (const method of ["getBalls", "getScoreboard"]) {
+      const response = await fetch(
+        `http://127.0.0.1:${apiPort}/trpc/matches.${method}?input=${input}`,
+      );
+      assert.equal(response.status, 200);
+      const { result } = await response.json();
+      if (method === "getBalls") assert.deepEqual(result.data.balls, []);
+      else assert.equal(result.data.matchId, matchId);
+    }
+  }
   if (socketError) throw socketError;
   console.log("PASS paged replay, room isolation and missed Redis notification recovery");
 } finally {
