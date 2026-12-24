@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, LogOut, UserRound } from "lucide-react";
+import { ChevronDown, LogOut, Shield, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -91,6 +91,11 @@ export function AccountMenu() {
     );
   }
 
+  const isAdmin = String(user.role ?? "")
+    .split(",")
+    .map((role) => role.trim())
+    .includes("admin");
+
   const handleSignOut = async () => {
     setSigningOut(true);
     try {
@@ -179,6 +184,17 @@ export function AccountMenu() {
             >
               Match centre
             </Link>
+            {isAdmin && (
+              <Link
+                className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                href="/admin"
+                onClick={() => closeMenu(false)}
+                role="menuitem"
+              >
+                <Shield aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                Admin dashboard
+              </Link>
+            )}
 
             <div aria-hidden="true" className="my-1 h-px bg-border" />
 
