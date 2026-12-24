@@ -9,3 +9,5 @@ export const PREDICTION_BUCKETS: { value: PredictionBucket; label: string }[] = 
   { value: "6-10", label: "6–10 runs" },
   { value: "11+", label: "11+ runs" },
 ];
+
+export type ChatMessage = RouterOutputs["chat"]["list"][number];
