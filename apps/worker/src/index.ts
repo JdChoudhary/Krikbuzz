@@ -4,7 +4,7 @@ import { z } from "zod";
 import { startPublisher } from "./publisher";
 
 const roles = ["simulator", "publisher"] as const;
-const role = z.enum(["all", ...roles]).parse(process.env.WORKER_ROLE ?? "all");
+const role = z.enum(["all", ...roles]).parse(process.env.WORKER_ROLE ?? "publisher");
 const stop: Array<() => Promise<void>> = [];
 for (const name of roles) {
   if (role !== "all" && role !== name) continue;
