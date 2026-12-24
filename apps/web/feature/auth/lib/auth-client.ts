@@ -9,6 +9,8 @@ const rawBaseUrl =
 // The API URL may include the tRPC path; Better Auth lives at the origin.
 const baseURL = rawBaseUrl.replace(/\/(?:api\/)?trpc\/?$/, "").replace(/\/$/, "");
 
+export { baseURL as authApiBaseUrl };
+
 export const authClient = createAuthClient({
   baseURL,
   plugins: [adminClient()],
