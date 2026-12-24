@@ -131,3 +131,19 @@ Wait until affected matches have no `broadcast` rows before retiring the
 publisher. A [local reset](packages/database/README.md#local-demo-resets)
 requires all pending work for the fixture to drain. Investigate retries
 instead of deleting rows or bypassing the foreign key.
+
+## Predictions and standings
+
+The protected tRPC `predictions.window` query reads the last delivery and
+the fan's saved pick in one snapshot. Submission uses the session user and
+checks the current innings and over under a shared match lock. The first
+delivery, including a wide or no-ball, closes the window. The database unique
+index permits one pick per fan, match cycle, innings and over.
+
+The sixth legal ball or an innings-ending delivery settles the over inside
+the delivery transaction. All runs count, including extras. Only previously
+unscored picks contribute to the totals upsert. The exact bucket earns 10,
+an adjacent bucket earns 3 and the remaining bucket earns 0. An over that
+never starts awards nothing. Standings become readable before the outbox
+publisher sends the ball. Ties use exact picks, then scored picks, then
+earlier update time and user ID. A new demo cycle starts with empty standings.
