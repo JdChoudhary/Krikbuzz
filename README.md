@@ -82,6 +82,37 @@ also checks replica timing, replay, match isolation and publisher recovery.
 PostgreSQL advisory locks are database-wide, so use a separate test database
 when another simulator is running.
 
+## Fan chat
+
+Run the API, gateway, publisher and web app, then open
+[demo chat](http://localhost:3000/matches/demo/chat). Anyone can read the
+thread. Sign in to post. Chat follows the match ID across demo cycles.
+
+- `GET /api/matches/{matchId}/chat` returns recent approved messages in
+  chronological order. The default limit is 50 and the maximum is 200.
+- `POST /api/matches/{matchId}/chat` accepts a bearer token and
+  `{"text":"What a catch!"}`. Messages must contain 1–500 characters after
+  trimming. Each fan gets five attempts per match in a rolling ten seconds.
+  Blocked attempts count. Expect HTTP 422 for abuse, 429 for excess attempts
+  and 503 when the moderation service cannot return a valid decision.
+- Set `NEXT_PUBLIC_WS_URL` to the public WebSocket endpoint including
+  `/ws` if it differs from the API origin. Local development uses port 8000.
+
+Configure these server-only settings together for LLM moderation. The API
+sends the trimmed message to the configured provider without account details.
+Use an OpenAI-compatible chat completions endpoint and a model that supports
+short, plain-text responses. Keep credentials out of public variables.
+
+| Setting | Purpose |
+| --- | --- |
+| `CHAT_LLM_URL` | Full HTTPS chat completions endpoint |
+| `CHAT_LLM_MODEL` | Model identifier |
+| `CHAT_LLM_KEY` | Provider bearer credential |
+
+With all three unset, development and tests use only the local abuse filter.
+In `NODE_ENV=prod`, unconfigured moderation prevents publication. A configured
+provider timeout or invalid response never falls back to automatic approval.
+
 ## Predictions and leaderboard
 
 With the demo running, start `pnpm --filter web dev` and open

@@ -140,7 +140,12 @@ try {
       REALTIME_PORT: String(port),
       REALTIME_MAX_CONNECTIONS: port === first ? "26" : "100",
     });
-  run("api", { REALTIME_MAX_CONNECTIONS: "1" });
+  run("api", {
+    REALTIME_MAX_CONNECTIONS: "1",
+    CHAT_LLM_URL: undefined,
+    CHAT_LLM_KEY: undefined,
+    CHAT_LLM_MODEL: undefined,
+  });
   for (const address of [
     api + "/health",
     ...[first, second].map((port) => "http://127.0.0.1:" + port + "/ready"),
@@ -321,6 +326,58 @@ try {
       else assert.equal(result.data.matchId, matchId);
     }
   }
+  long.ws.close();
+  await once(long.ws, "close");
+  function watchChat(port, matchId) {
+    const ws = new WebSocket(
+      "ws://127.0.0.1:" + port + "/ws?stream=chat&matchId=" + encodeURIComponent(matchId),
+    );
+    const events = [];
+    ws.onmessage = (e) => events.push(JSON.parse(e.data));
+    sockets.push({ ws });
+    return events;
+  }
+  const streams = [watchChat(apiPort, "demo"), watchChat(second, "demo")];
+  const other = watchChat(second, "history");
+  await until(() => [...streams, other].every((events) => events[0]?.type === "chat.ready"));
+  const chatPath = api + "/matches/demo/chat";
+  const postChat = (text, auth = token) =>
+    fetch(chatPath, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(auth ? { authorization: "Bearer " + auth } : {}),
+      },
+      body: JSON.stringify({ text }),
+    });
+  assert.equal((await postChat("Hello", "")).status, 401);
+  assert.equal((await postChat("  ")).status, 400);
+  assert.equal((await postChat("you are an idiot")).status, 422);
+  assert.deepEqual(await (await fetch(chatPath)).json(), []);
+  const answers = await Promise.all(
+    Array.from({ length: 6 }, (_, i) => postChat("Great shot " + i)),
+  );
+  assert.deepEqual(answers.map((r) => r.status).sort(), [200, 200, 200, 200, 429, 429]);
+  const visible = await (await fetch(chatPath)).json();
+  assert.equal(visible.length, 4);
+  assert.ok(visible.every((m) => m.text.startsWith("Great shot") && m.name && !m.userId));
+  await until(() => streams.every((events) => events.length >= 5));
+  for (const events of streams) {
+    assert.ok(events.slice(1).every((e) => e.type === "chat.message" && e.matchId === "demo"));
+    assert.deepEqual(
+      events
+        .slice(1)
+        .map((e) => e.message.id)
+        .sort(),
+      visible.map((m) => m.id).sort(),
+    );
+  }
+  assert.equal(other.length, 1);
+  await query(
+    "update chat_messages set created_at=now()-interval '11 seconds' where match_id='demo'",
+  );
+  assert.equal((await postChat("Back again")).status, 200);
+  console.log("PASS moderated chat, concurrent rate limit, isolation and two-gateway delivery");
   if (socketError) throw socketError;
   console.log("PASS paged replay, room isolation and missed Redis notification recovery");
 } finally {

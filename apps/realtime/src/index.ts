@@ -2,7 +2,18 @@ import { createServer } from "node:http";
 import { setTimeout as delay } from "node:timers/promises";
 import { WebSocket, WebSocketServer } from "ws";
 import { z } from "zod";
-import db, { and, asc, balls, eq, gt, inArray, lte, matches } from "@repo/database";
+import db, {
+  and,
+  asc,
+  balls,
+  chatMessages,
+  user,
+  eq,
+  gt,
+  inArray,
+  lte,
+  matches,
+} from "@repo/database";
 import { connectRedis, namespace } from "@repo/redis";
 import { ballEvent, channel, eventSchema } from "@repo/realtime";
 import { createAdmission } from "@repo/realtime/admission";
@@ -26,6 +37,7 @@ const reads = new ReadBudget(
     .default(128)
     .parse(process.env.REALTIME_READS_PER_SECOND),
 );
+const chatReads = new ReadBudget(64, 2, 64);
 const MAX_ROOMS = 500;
 const rooms = new Map<string, Room>();
 const server = createServer((req, res) => {
@@ -41,7 +53,42 @@ class Room {
   readonly peers = new Set<Peer>();
   private readonly pages = new Map<string, Promise<{ seq: number; wire: string }[]>>();
 
-  constructor(readonly id: string) {}
+  readonly chatPeers = new Set<Peer>();
+  readonly subscribed: Promise<void>;
+  constructor(readonly id: string) {
+    this.subscribed = subscriber
+      .subscribe(topic(id))
+      .then(() => {})
+      .catch(() => console.warn("Redis subscription failed"));
+  }
+
+  async notifyChat(messageId: string) {
+    if (!this.chatPeers.size) return;
+    // Resolve the visible row once per room. A delayed signal from a replaced
+    // fixture or deleted account cannot reintroduce the old text.
+    const [message] = await chatReads.run(async () =>
+      db
+        .select({
+          id: chatMessages.id,
+          matchId: chatMessages.matchId,
+          text: chatMessages.text,
+          name: user.name,
+          createdAt: chatMessages.createdAt,
+        })
+        .from(chatMessages)
+        .innerJoin(user, eq(user.id, chatMessages.userId))
+        .where(
+          and(
+            eq(chatMessages.id, messageId),
+            eq(chatMessages.matchId, this.id),
+            eq(chatMessages.status, "visible"),
+          ),
+        ),
+    );
+    if (!message) return;
+    const wire = JSON.stringify({ type: "chat.message", matchId: this.id, message });
+    for (const peer of this.chatPeers) peer.send(wire);
+  }
 
   page(after: number, through: number) {
     const end = Math.min(through, after + 256);
@@ -85,6 +132,7 @@ class Peer {
     readonly ws: WebSocket,
     readonly room: Room,
     private cursor: number,
+    readonly chat: boolean,
   ) {}
   send(message: string) {
     if (this.ws.readyState !== WebSocket.OPEN) return;
@@ -93,7 +141,7 @@ class Peer {
   }
   // A moving high-water mark bounds memory during replay. PostgreSQL is the buffer.
   advance(seq: number, live?: string) {
-    if (seq <= this.cursor) return;
+    if (this.chat || seq <= this.cursor) return;
     this.through = Math.max(seq, this.through);
     if (this.syncing) return;
     if (live && seq === this.cursor + 1) {
@@ -124,6 +172,13 @@ subscriber.on("message", (name, raw) => {
   try {
     const event = eventSchema.parse(JSON.parse(raw));
     if (name !== topic(event.matchId)) return;
+    if (event.type === "chat.message") {
+      void rooms
+        .get(event.matchId)
+        ?.notifyChat(event.messageId)
+        .catch(() => console.warn("Chat update deferred to history"));
+      return;
+    }
     void rooms
       .get(event.matchId)
       ?.notify(event.seq)
@@ -190,7 +245,7 @@ function readHead(id: string) {
   return snapshot;
 }
 
-async function join(ws: WebSocket, id: string, cursor: number) {
+async function join(ws: WebSocket, id: string, cursor: number, chat: boolean) {
   const seq = await readHead(id);
   if (ws.readyState !== WebSocket.OPEN) return;
   if (seq === undefined) return ws.close(1008, "Unknown match");
@@ -199,21 +254,25 @@ async function join(ws: WebSocket, id: string, cursor: number) {
   if (!existing && rooms.size >= MAX_ROOMS) throw new Busy();
 
   const room = existing ?? new Room(id);
-  const peer = new Peer(ws, room, cursor);
+  const peer = new Peer(ws, room, cursor, chat);
   room.peers.add(peer);
+  if (chat) room.chatPeers.add(peer);
   ws.on("pong", () => {
     peer.alive = true;
   });
   ws.on("close", () => {
     room.peers.delete(peer);
+    room.chatPeers.delete(peer);
     if (!room.peers.size) {
       rooms.delete(id);
       void subscriber.unsubscribe(topic(id)).catch(() => {});
     }
   });
-  if (!existing) {
-    rooms.set(id, room);
-    void subscriber.subscribe(topic(id)).catch(() => console.warn("Redis subscription failed"));
+  if (!existing) rooms.set(id, room);
+  if (chat) {
+    await room.subscribed;
+    peer.send(JSON.stringify({ type: "chat.ready", matchId: id }));
+    return;
   }
   peer.advance(seq);
   // Cover commits between admission and joining an existing or new subscription.
@@ -239,7 +298,9 @@ server.on("upgrade", (req, socket, head) => {
   if (!admit(socket)) return;
   sockets.handleUpgrade(req, socket, head, (ws) => {
     ws.on("error", () => ws.terminate());
-    void join(ws, id, Number(raw)).catch((error) => failRead(ws, error));
+    void join(ws, id, Number(raw), url.searchParams.get("stream") === "chat").catch((error) =>
+      failRead(ws, error),
+    );
   });
 });
 server.listen(port, () => console.log("Realtime listening", port));

@@ -25,6 +25,9 @@
         "REALTIME_JOINS_PER_SECOND",
         "REALTIME_READS_PER_SECOND",
         "REALTIME_ORIGIN",
+        "CHAT_LLM_URL",
+        "CHAT_LLM_KEY",
+        "CHAT_LLM_MODEL",
         "WORKER_ROLE"
       ]
     },

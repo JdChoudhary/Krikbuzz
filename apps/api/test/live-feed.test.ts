@@ -1,3 +1,4 @@
+import { createChatModerator } from "@repo/services/chat/moderation";
 import { schema } from "./isolate";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -8,6 +9,7 @@ import { after, before, test } from "node:test";
 import { db, eq, user } from "@repo/database";
 import {
   recoverClosedOvers,
+  ChatService,
   BallService,
   DemoService,
   MatchService,
@@ -346,6 +348,52 @@ test("HTTP replay, scoreboard and bearer permissions for simulation", async (t) 
   assert.equal(signup.status, 201);
   const fan = (await signup.json()) as { token: string; user: { id: string } };
   assert.ok(fan.token);
+  await t.test(
+    "LLM moderation fails closed and only approved messages reach the outbox",
+    async () => {
+      const matchId = await liveMatch("chat-moderation");
+      const userId = fan.user.id;
+      const config = {
+        CHAT_LLM_URL: "https://moderation.invalid/completions",
+        CHAT_LLM_MODEL: "test",
+        CHAT_LLM_KEY: "test",
+        NODE_ENV: "prod",
+      };
+      let calls = 0;
+      const mock = createChatModerator(config, async (_url, options) => {
+        const request = JSON.parse(String(options?.body));
+        assert.equal(request.messages[1].role, "user");
+        const content = ["BLOCK", "UNKNOWN", "ALLOW"][calls++];
+        return Response.json({ choices: [{ message: { content } }] });
+      });
+      const chat = new ChatService(mock);
+      const post = (text: string) => chat.postMessage({ matchId, userId, text });
+      await assert.rejects(post("IDIOT"), { statusCode: 422 });
+      assert.equal(calls, 0);
+      await assert.rejects(post("A subtle insult"), { statusCode: 422 });
+      await assert.rejects(post("Unexpected verdict"), { statusCode: 503 });
+      await assert.rejects(
+        new ChatService(createChatModerator({ NODE_ENV: "prod" })).postMessage({
+          matchId,
+          userId,
+          text: "Provider not configured",
+        }),
+        { statusCode: 503 },
+      );
+      assert.deepEqual(await chat.listRecent(matchId), []);
+      const accepted = await post("  Incredible catch!  ");
+      assert.equal(accepted.text, "Incredible catch!");
+      assert.deepEqual(await chat.listRecent(matchId), [accepted]);
+      await assert.rejects(post("Over the limit"), { statusCode: 429 });
+      assert.equal(calls, 3);
+      const { rows } = await pool.query("select payload from outbox_events where match_id=$1", [
+        matchId,
+      ]);
+      assert.deepEqual(rows, [
+        { payload: { matchId, type: "chat.message", messageId: accepted.id } },
+      ]);
+    },
+  );
   await t.test(
     "next-over picks lock on a wide and settle exactly once at six legal balls",
     async () => {
