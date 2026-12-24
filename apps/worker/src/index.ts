@@ -1,14 +1,16 @@
+import { startCommentary } from "./commentary";
 import db from "@repo/database";
 import { DemoService } from "@repo/services";
 import { z } from "zod";
 import { startPublisher } from "./publisher";
 
-const roles = ["simulator", "publisher"] as const;
+const roles = ["simulator", "publisher", "commentary"] as const;
 const role = z.enum(["all", ...roles]).parse(process.env.WORKER_ROLE ?? "publisher");
 const stop: Array<() => Promise<void>> = [];
 for (const name of roles) {
   if (role !== "all" && role !== name) continue;
   if (name === "publisher") stop.push(startPublisher());
+  else if (name === "commentary") stop.push(startCommentary());
   else if (name === "simulator") {
     const demo = new DemoService();
     let active: Promise<void> | undefined;
