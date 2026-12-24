@@ -82,6 +82,25 @@ also checks replica timing, replay, match isolation and publisher recovery.
 PostgreSQL advisory locks are database-wide, so use a separate test database
 when another simulator is running.
 
+## Predictions and leaderboard
+
+With the demo running, start `pnpm --filter web dev` and open
+[demo predictions](http://localhost:3000/matches/demo/predictions).
+Anyone can view standings. Sign in to pick a bucket for the next unstarted
+over. The page refreshes every 2.5 seconds while visible.
+
+- `POST /api/matches/{matchId}/predictions` accepts a bearer token and JSON
+  such as `{"innings":1,"over":1,"bucket":"6-10"}`. Innings start at 1 and
+  overs at 0, so this example predicts the second over. Valid buckets are
+  `0-5`, `6-10` and `11+`. The three required fields target the current
+  match. To pin a pick to a displayed window, send its `cycleStart` and
+  `inningsId` from `predictions.window`. Omit the ID if no innings exists yet.
+  A local seed reset can reuse a cycle number, so seed-owned fixtures reject
+  cycle-only requests. Refresh the window after a conflict (HTTP 409).
+- `GET /api/matches/{matchId}/leaderboard` returns the current cycle's ranked
+  fans. Each `entryId` identifies one standings row for this match cycle.
+  The optional `limit` defaults to 50 and accepts 1 through 200.
+
 ## Match feed tests
 
 From the repository root, generate and review the cricket SQL if missing.

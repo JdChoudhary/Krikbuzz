@@ -1,3 +1,4 @@
+import { settleOver } from "../prediction/settle";
 import { and, asc, desc, eq, gt, sql } from "@repo/database";
 import { ballEvent } from "@repo/realtime";
 import db, { balls, innings, matches, outbox } from "@repo/database";
@@ -141,6 +142,11 @@ export class BallService {
         updatedAt: new Date(),
       })
       .where(eq(innings.id, currentInnings.id));
+
+    const chased = currentInnings.targetRuns !== null && totalRuns >= currentInnings.targetRuns;
+    if (ballInOver === BALLS_PER_OVER || totalWickets >= 10 || chased) {
+      await settleOver(tx, ball!);
+    }
 
     // Never publish before commit or let a failed Redis connection block scoring.
     await tx.insert(outbox).values({
