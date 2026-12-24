@@ -108,5 +108,26 @@ to leave database capacity for scoring and HTTP reads.
 
 The API forwards `/ws` upgrades for single-origin development. In production
 a reverse proxy can route `/ws` directly to gateway replicas and the remaining
-requests to the API. Scale the publisher separately from the simulator with
-`WORKER_ROLE`. The gateway's `/ready` reports Redis connectivity.
+requests to the API. Workers default to `publisher`. Enable automatic scoring explicitly
+with `WORKER_ROLE=simulator` or `WORKER_ROLE=all`. The gateway's `/ready` reports Redis connectivity.
+
+### Rollback and outbox recovery
+
+Pause simulators and drain in-flight scoring requests before rolling back
+writers. An HTTP rollback leaves committed broadcasts pending. HTTP replay
+and gateway head repair can succeed while the outbox still blocks a reset.
+
+Restore Redis and keep a compatible `WORKER_ROLE=publisher` worker running
+against the original database and Redis namespace. Check for pending work,
+including leased and retrying rows.
+
+```sql
+SELECT match_id, destination, count(*) AS pending
+FROM outbox_events
+GROUP BY match_id, destination;
+```
+
+Wait until affected matches have no `broadcast` rows before retiring the
+publisher. A [local reset](packages/database/README.md#local-demo-resets)
+requires all pending work for the fixture to drain. Investigate retries
+instead of deleting rows or bypassing the foreign key.

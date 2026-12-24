@@ -18,6 +18,11 @@ and namespace for the API, gateway and worker. Generate, review and apply the
 cricket migrations per the [release checklist](packages/database/README.md)
 before starting the worker. If using fixtures, seed before the first worker run.
 
+For the always-live demo, set `WORKER_ROLE=all` in the root `.env` before
+starting the worker. Both `all` and `simulator` can immediately create, advance
+or restart `demo` without an admin request. For delivery only, leave the role
+unset or select `publisher`. Stopping simulation preserves committed balls.
+
 Run these commands from the root in separate terminals. Each development
 script reads the root `.env`.
 
@@ -36,7 +41,7 @@ pnpm --filter @repo/worker dev
 | `REALTIME_MAX_CONNECTIONS` | `10000` | Pending and active sockets per API or gateway process |
 | `REALTIME_JOINS_PER_SECOND` | `250` | Upgrade tokens per second per API or gateway process, with a one-second burst |
 | `REALTIME_READS_PER_SECOND` | `128` | Combined match lookups, live verification and replay queries per gateway per second |
-| `WORKER_ROLE` | `all` | Run both tasks or select `simulator` or `publisher` |
+| `WORKER_ROLE` | `publisher` | Publish pending broadcasts, simulate only (`simulator`), or run both (`all`) |
 
 <!-- coderabbit-ai-generated:v1 -->
 
@@ -60,6 +65,15 @@ fails before the socket opens (for example, an error followed by close code
 1006). Use the last applied sequence as `since` on each retry.
 
 <!-- /coderabbit-ai-generated:v1 -->
+
+Encode the raw match ID once in the HTTP path and WebSocket query. HTTP
+scoreboard and replay now decode path segments once. Clients that previously
+sent literal escapes must encode the percent sign. For example, the ID
+`cup%20final` needs `cup%2520final`, while `cup%20final` in the URL selects
+`cup final`. Malformed escapes can return HTTP 400.
+
+For scoreboard reads of dot-only IDs, use native tRPC `matches.getScoreboard`
+with the literal `matchId`.
 
 Run `pnpm test:realtime` with local Redis and a disposable PostgreSQL database
 after generating migrations. The command builds the services, uses a temporary
