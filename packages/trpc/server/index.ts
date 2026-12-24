@@ -1,3 +1,4 @@
+import { chatRouter } from "./routes/chat/route";
 import { predictionsRouter } from "./routes/predictions/route";
 import { router } from "./trpc";
 
@@ -6,6 +7,7 @@ import { matchesRouter } from "./routes/matches/route";
 
 export const serverRouter = router({
   health: healthRouter,
+  chat:chatRouter,
   matches: matchesRouter,
   predictions: predictionsRouter,
 });
