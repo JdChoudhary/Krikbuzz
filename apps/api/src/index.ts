@@ -1,4 +1,5 @@
 import http from "node:http";
+import { forwardUpgrades } from "./upgrade";
 import { logger } from "@repo/logger";
 import { app as expressApplication } from "./server";
 
@@ -7,6 +8,7 @@ import { env } from "./env";
 async function init() {
   try {
     const server = http.createServer(expressApplication);
+    forwardUpgrades(server, env.REALTIME_ORIGIN);
     const PORT: number = env.PORT ? +env.PORT : 8000;
     server.listen(PORT, () => {
       logger.info(`http server is running on PORT ${PORT}`);

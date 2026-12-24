@@ -10,6 +10,78 @@ The checked-in migration history alone contains only auth tables.
 
 For replay pagination and reset recovery, see [Resuming HTTP replay](ARCHITECTURE.md#resuming-http-replay). Save the sequence and delivery UUID together so a reconnect can detect a local demo reset.
 
+## Live WebSocket feed
+
+Use Node.js 22 or later for the integration test. Start PostgreSQL and Redis
+with `docker compose up -d postgresdb redis`. Use the same database, Redis URL
+and namespace for the API, gateway and worker. Generate, review and apply the
+cricket migrations per the [release checklist](packages/database/README.md)
+before starting the worker. If using fixtures, seed before the first worker run.
+
+For the always-live demo, set `WORKER_ROLE=all` in the root `.env` before
+starting the worker. Both `all` and `simulator` can immediately create, advance
+or restart `demo` without an admin request. For delivery only, leave the role
+unset or select `publisher`. Stopping simulation preserves committed balls.
+
+Run these commands from the root in separate terminals. Each development
+script reads the root `.env`.
+
+```sh
+pnpm --filter @repo/api dev
+pnpm --filter @repo/gateway dev
+pnpm --filter @repo/worker dev
+```
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `REDIS_URL` | `redis://127.0.0.1:6379` | Redis connection for gateways and publishers |
+| `REDIS_NAMESPACE` | `krikbuzz` | Shared channel prefix, distinct per environment |
+| `REALTIME_PORT` | `8001` | Gateway listener with `/ws`, `/health` and `/ready` |
+| `REALTIME_ORIGIN` | `http://127.0.0.1:8001` | API upstream for WebSocket upgrades |
+| `REALTIME_MAX_CONNECTIONS` | `10000` | Pending and active sockets per API or gateway process |
+| `REALTIME_JOINS_PER_SECOND` | `250` | Upgrade tokens per second per API or gateway process, with a one-second burst |
+| `REALTIME_READS_PER_SECOND` | `128` | Combined match lookups, live verification and replay queries per gateway per second |
+| `WORKER_ROLE` | `publisher` | Publish pending broadcasts, simulate only (`simulator`), or run both (`all`) |
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:08a6832c7eca210a26e733a208f91f657852fd5815f5a711f7bacb228cfcc151 -->
+
+Connect to `ws://localhost:8000/ws?matchId=demo&since=0`. Each message is a JSON
+delivery with `type: "ball"`, `matchId` and an increasing integer `seq`.
+Persist the sequence only after applying the delivery. On reconnect, pass
+the last applied sequence as `since` to receive missed balls before live ones.
+Use the [HTTP replay API](ARCHITECTURE.md#resuming-http-replay) to bootstrap
+a large history or recover after a local fixture reset. URL-encode the match ID
+in both the HTTP path and WebSocket query. URL parsers normalize the path
+segments `.` and `..`, even when the dots are percent-encoded. For these IDs,
+use the native tRPC `matches.getBalls` query on the `/trpc` endpoint and pass
+the literal ID as `matchId`. Both IDs also work in the WebSocket query.
+
+Retry with backoff and jitter after an upgrade returns HTTP 429 or a socket
+closes with code 1013. The standard `WebSocket` API does not expose the
+handshake status. With that API, also back off and retry when the handshake
+fails before the socket opens (for example, an error followed by close code
+1006). Use the last applied sequence as `since` on each retry.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+Encode the raw match ID once in the HTTP path and WebSocket query. HTTP
+scoreboard and replay now decode path segments once. Clients that previously
+sent literal escapes must encode the percent sign. For example, the ID
+`cup%20final` needs `cup%2520final`, while `cup%20final` in the URL selects
+`cup final`. Malformed escapes can return HTTP 400.
+
+For scoreboard reads of dot-only IDs, use native tRPC `matches.getScoreboard`
+with the literal `matchId`.
+
+Run `pnpm test:realtime` with local Redis and a disposable PostgreSQL database
+after generating migrations. The command builds the services, uses a temporary
+schema and channel namespace, and tests 50 sockets across two gateways. It
+also checks replica timing, replay, match isolation and publisher recovery.
+PostgreSQL advisory locks are database-wide, so use a separate test database
+when another simulator is running.
+
 ## Match feed tests
 
 From the repository root, generate and review the cricket SQL if missing.
@@ -23,8 +95,7 @@ pnpm --filter @repo/api test:feed
 
 The suite applies the local migrations in a randomly named schema, starts the API
 on loopback for bearer-authenticated requests and drops the test schema on exit.
-Only the reserved `demo` match accepts admin simulation requests. Automatic scheduling and
-WebSocket broadcasting are separate from this API.
+Only the reserved `demo` match accepts admin simulation requests.
 
 # Turborepo starter
 

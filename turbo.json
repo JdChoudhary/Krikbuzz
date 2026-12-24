@@ -5,7 +5,7 @@
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "outputs": [".next/**", "!.next/cache/**"]
+      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },
     "lint": {
       "dependsOn": ["^lint"]
@@ -15,7 +15,18 @@
     },
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "REDIS_URL",
+        "REDIS_NAMESPACE",
+        "REALTIME_PORT",
+        "REALTIME_MAX_CONNECTIONS",
+        "REALTIME_JOINS_PER_SECOND",
+        "REALTIME_READS_PER_SECOND",
+        "REALTIME_ORIGIN",
+        "WORKER_ROLE"
+      ]
     },
     "@repo/api#test:feed": {
       "cache": false,

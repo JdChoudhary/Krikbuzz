@@ -5,6 +5,7 @@ import { BALLS_PER_OVER } from "../match/model";
 import {
   DEMO_MATCH_ID,
   DEMO_MAX_WICKETS,
+  DEMO_SIMULATOR_INTERVAL_MS,
   nextBattingPair,
   pickBallOutcome,
   rosterFor,
@@ -18,6 +19,16 @@ export class DemoService {
 
   // Serialize batter selection, scoring and innings transitions with the match row.
   async simulateMatchBall(matchId: string): Promise<SimulatedBall> {
+    const delivery = await this.deliver(matchId, false);
+    if (!delivery) throw new ServiceError("Demo busy", 409, "DEMO_BUSY");
+    return delivery;
+  }
+
+  tick() {
+    return this.deliver(DEMO_MATCH_ID, true);
+  }
+
+  private async deliver(matchId: string, automatic: boolean) {
     return db.transaction(async (tx) => {
       if (matchId === DEMO_MATCH_ID) {
         // The fixture loader takes the exclusive form of this lock before replacing history.
@@ -28,6 +39,7 @@ export class DemoService {
           })
           .from(sql`(values (1)) as one(n)`);
         if (!lock?.acquired) {
+          if (automatic) return null;
           throw new ServiceError("Demo reset in progress", 409, "DEMO_BUSY");
         }
         await tx
@@ -43,8 +55,18 @@ export class DemoService {
           })
           .onConflictDoNothing();
       }
-      const [stored] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
+      // Every simulator checks the same database clock under the match row lock.
+      const [row] = await tx
+        .select({
+          match: matches,
+          due: sql<boolean>`${matches.updatedAt} <= clock_timestamp() - ${DEMO_SIMULATOR_INTERVAL_MS}::int * interval '1 ms'`,
+        })
+        .from(matches)
+        .where(eq(matches.id, matchId))
+        .for("update");
+      const stored = row?.match;
       if (!stored) throw new ServiceError("Match not found", 404, "MATCH_NOT_FOUND");
+      if (automatic && stored.currentSeq > 0 && !row?.due) return null;
       if (stored.totalInnings !== 1 && stored.totalInnings !== 2) {
         throw new ServiceError("Simulation supports one or two innings", 409, "UNSUPPORTED_FORMAT");
       }

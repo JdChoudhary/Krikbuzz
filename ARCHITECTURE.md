@@ -46,3 +46,88 @@ Before touching the demo row, simulators take a shared advisory transaction lock
 The fixture loader tries the same key exclusively. A conflicting admin simulation
 returns HTTP 409. The lock starts after authentication. Before a [local reset](packages/database/README.md#local-demo-resets),
 stop new submissions and drain all in-flight requests, including those still authenticating.
+
+## Realtime delivery
+
+1. The API and automatic simulator use the same transaction. A ball, its score,
+   the new match sequence and a broadcast outbox row commit together. The
+   simulator polls every 200 ms and checks a 2.5-second interval against the
+   database clock under the match lock. Only the reserved `demo` advances
+   automatically. An admin delivery restarts the interval.
+2. The worker publisher uses `@repo/queue` to claim up to 50 due broadcasts with
+   PostgreSQL row locks and `SKIP LOCKED`. It commits a 30-second lease before
+   publishing through `@repo/redis`. A successful Redis command acknowledges
+   the outbox row. Errors retry with backoff. A crash can cause a duplicate
+   publication, so the gateway checks sequences. Redis does not store replay history.
+3. Each gateway subscribes once per active match. A valid Redis message
+   signals the gateway to read that sequence from PostgreSQL once for the room.
+   Fans receive the stored delivery, including its UUID. If an old publisher
+   resumes after a fixture reset, an absent sequence is ignored and a reused
+   sequence resolves to the replacement ball.
+
+### Reconnect and repair
+
+The gateway checks the match and cursor before subscribing. It reads the head
+again after registering the fan to catch commits during admission. Each fan
+has an independent cursor and can reconnect to any gateway.
+
+When a fan is behind, the gateway reads up to 256 deliveries per page from
+PostgreSQL, ordered by `(match_id, seq)`. Live signals received during replay
+raise the target sequence. The gateway completes that range before returning
+to direct delivery. Old or duplicate sequences are ignored. Concurrent reads
+of the same page share one query within the lifetime of a room.
+Slow clients pause replay or disconnect and resume with the last sequence they applied.
+
+Gateways check active match heads every 750 ms and after Redis reconnects.
+This recovers a missed final event even without a subsequent ball. Invalid
+cursors fail the handshake. Unknown matches and cursors ahead of the current
+head close with code 1008. A local fixture replacement can reuse sequence
+numbers. Disconnect readers before a reset and bootstrap again from HTTP.
+
+### Capacity limits
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:5d845ab54f0667e204d2329a3e10c3814d63889b2ee89bdceef8e4d7ac6a8c10 -->
+
+Each API and gateway process limits simultaneous connections and upgrade rate
+before opening upstream tunnels or starting database work. Each gateway holds
+up to 500 active match rooms. Match lookups, live checks and replay pages
+share four concurrent reads, a 128-entry queue and a rolling one-second rate
+limit. Head repair has one separate batched query in flight at most. Excess
+upgrades receive HTTP 429. The gateway closes a socket with code 1013 if it
+needs a new room when the room limit is reached, or if a match lookup or
+replay read hits a full queue. If the queue is full during live verification,
+the gateway logs `Live verification deferred` and leaves sockets open at that
+point. Periodic head repair catches up on missed deliveries. Monitor this
+warning as well as 1013 closes for signs of read overload.
+Size the [per-process limits](README.md#live-websocket-feed) across all replicas
+to leave database capacity for scoring and HTTP reads.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+The API forwards `/ws` upgrades for single-origin development. In production
+a reverse proxy can route `/ws` directly to gateway replicas and the remaining
+requests to the API. Workers default to `publisher`. Enable automatic scoring explicitly
+with `WORKER_ROLE=simulator` or `WORKER_ROLE=all`. The gateway's `/ready` reports Redis connectivity.
+
+### Rollback and outbox recovery
+
+Pause simulators and drain in-flight scoring requests before rolling back
+writers. An HTTP rollback leaves committed broadcasts pending. HTTP replay
+and gateway head repair can succeed while the outbox still blocks a reset.
+
+Restore Redis and keep a compatible `WORKER_ROLE=publisher` worker running
+against the original database and Redis namespace. Check for pending work,
+including leased and retrying rows.
+
+```sql
+SELECT match_id, destination, count(*) AS pending
+FROM outbox_events
+GROUP BY match_id, destination;
+```
+
+Wait until affected matches have no `broadcast` rows before retiring the
+publisher. A [local reset](packages/database/README.md#local-demo-resets)
+requires all pending work for the fixture to drain. Investigate retries
+instead of deleting rows or bypassing the foreign key.
