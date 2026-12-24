@@ -23,11 +23,17 @@ const delivery = match.extend({
   isLegal: z.boolean(),
   isWicket: z.boolean(),
 });
-export const eventSchema = delivery.extend({ type: z.literal("ball") });
+const ballSchema = delivery.extend({ type: z.literal("ball") });
+type BallEvent = z.infer<typeof ballSchema>;
+export const chatSignal = match.extend({
+  type: z.literal("chat.message"),
+  messageId: z.string().uuid(),
+});
+export const eventSchema = z.discriminatedUnion("type", [ballSchema, chatSignal]);
 export type MatchEvent = z.infer<typeof eventSchema>;
 
 export function ballEvent(
-  ball: Omit<MatchEvent, "type" | "createdAt"> & { createdAt: Date },
-): MatchEvent {
-  return eventSchema.parse({ ...ball, type: "ball", createdAt: ball.createdAt.toISOString() });
+  ball: Omit<BallEvent, "type" | "createdAt"> & { createdAt: Date },
+): BallEvent {
+  return ballSchema.parse({ ...ball, type: "ball", createdAt: ball.createdAt.toISOString() });
 }
