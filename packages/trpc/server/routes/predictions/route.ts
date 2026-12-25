@@ -8,6 +8,7 @@ import { generatePath } from "../../utils/path-generator";
 import {
   leaderboardEntryOutputSchema,
   leaderboardInputSchema,
+  performanceOutputSchema,
   predictionOutputSchema,
   submitPredictionInputSchema,
 } from "./model";
@@ -15,6 +16,7 @@ import {
 const TAGS = ["Predictions"];
 const getSubmitPath = generatePath("/matches/{matchId}/predictions");
 const getLeaderboardPath = generatePath("/matches/{matchId}/leaderboard");
+const getPerformancePath = generatePath("/matches/{matchId}/performance");
 
 export const predictionsRouter = router({
   window: protectedProcedure
@@ -42,6 +44,21 @@ export const predictionsRouter = router({
           over: input.over,
           bucket: input.bucket,
         });
+      } catch (error) {
+        return toTRPCError(error);
+      }
+    }),
+
+  performance: protectedProcedure
+    .meta({ openapi: { method: "GET", path: getPerformancePath(""), tags: TAGS } })
+    .input(z.object({ matchId: z.string().min(1) }))
+    .output(performanceOutputSchema)
+    .query(async ({ ctx, input }) => {
+      try {
+        return await predictionService.getPerformance(
+          decodeMatchId(ctx.req.baseUrl, input.matchId),
+          ctx.user.id,
+        );
       } catch (error) {
         return toTRPCError(error);
       }

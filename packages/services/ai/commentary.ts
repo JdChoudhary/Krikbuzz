@@ -1,69 +1,92 @@
-import db, { and, asc, ballCommentary, balls, desc, eq, gt, inArray, sql } from "@repo/database";
-import { compose, type Model } from "./provider";
+import db, {
+  and,
+  asc,
+  ballCommentary,
+  balls,
+  desc,
+  eq,
+  gt,
+  inArray,
+  matches,
+  sql,
+} from "@repo/database";
+import type { Model } from "./provider";
 
-type Ball = typeof balls.$inferSelect;
-function clean(value: string) {
-  return value.replace(/\s+/g, " ").trim();
-}
+import { generateCommentary } from "./generate-commentary";
+import { localizedFallbackLine, type CommentaryLanguage } from "./delivery-phrases";
+export {
+  COMMENTARY_LANGUAGES,
+  deliveryPhrases,
+  localizedFallbackLine,
+  type CommentaryLanguage,
+} from "./delivery-phrases";
 
-export function deliveryPhrases(ball: Ball) {
-  const bowler = clean(ball.bowler || "The bowler");
-  const batter = clean(ball.striker || "the batter");
-  const lead = [bowler + " to " + batter + ".", batter + " faces " + bowler + "."];
-  const runs = ball.runs === 0 ? "No run." : ball.runs === 1 ? "One run." : ball.runs + " runs.";
-  const type = {
-    legal: "",
-    wide: "Wide! ",
-    no_ball: "No-ball! ",
-    bye: "Byes. ",
-    leg_bye: "Leg byes. ",
-  }[ball.deliveryType];
-  const wicket = ball.isWicket
-    ? "Wicket! " + (ball.dismissedPlayer ? clean(ball.dismissedPlayer) + " is out. " : "")
-    : "";
-  const outcome = type + wicket + runs;
-  const alternatives = [outcome];
-  if (!type && !wicket) {
-    if (!ball.runs) alternatives.push("A dot ball.");
-    else alternatives.push(ball.runs === 1 ? "A single." : ball.runs + " runs added.");
-  }
-  return [lead, alternatives];
-}
-
-export async function listCommentary(matchId: string, since?: number, limit = 50) {
+export async function listCommentary(
+  matchId: string,
+  since?: number,
+  limit = 50,
+  lang: CommentaryLanguage = "en",
+) {
   const rows = await db
-    .select({ ball: balls, content: ballCommentary.content, model: ballCommentary.model })
+    .select({
+      ball: balls,
+      content: ballCommentary.content,
+      translations: ballCommentary.translations,
+      model: ballCommentary.model,
+    })
     .from(balls)
+    .innerJoin(matches, eq(matches.id, balls.matchId))
     .leftJoin(ballCommentary, eq(ballCommentary.ballId, balls.id))
-    .where(and(eq(balls.matchId, matchId), since === undefined ? undefined : gt(balls.seq, since)))
+    .where(
+      and(
+        eq(balls.matchId, matchId),
+        since === undefined ? eq(balls.cycleStart, matches.cycleStart) : gt(balls.seq, since),
+      ),
+    )
     .orderBy(since === undefined ? desc(balls.seq) : asc(balls.seq))
     .limit(limit);
   if (since === undefined) rows.reverse();
-  return rows.map(({ ball, content, model }) => ({
-    ballId: ball.id,
-    seq: ball.seq,
-    innings: ball.inningsNumber,
-    over: ball.overNumber,
-    ballInOver: ball.ballInOver,
-    content:
-      content ||
-      deliveryPhrases(ball)
-        .map((p) => p[0])
-        .join(" "),
-    model: model ?? "template",
-  }));
+  return rows.map(({ ball, content, translations, model }) => {
+    const localized =
+      translations?.[lang] ||
+      (lang === "en" ? content : undefined) ||
+      localizedFallbackLine(ball, lang);
+    return {
+      ballId: ball.id,
+      seq: ball.seq,
+      innings: ball.inningsNumber,
+      over: ball.overNumber,
+      ballInOver: ball.ballInOver,
+      content: localized,
+      lang,
+      model: model ?? "template",
+    };
+  });
 }
 
-// The lease expires if a replica stops mid-request. Set millisecond precision
-// so the returned timestamp can fence a late response through the JS driver.
+// Per-model rate pacing & exponential 429 cooldown. Processing 1 job at a time
+// avoids bursting past free-tier RPM limits when multiple balls are pending.
+type ThrottleState = { nextAllowedAt: number; streak: number };
+const throttle = new WeakMap<NonNullable<Model>, ThrottleState>();
+
+function commentaryMinIntervalMs() {
+  const parsed = Number(process.env.COMMENTARY_MIN_INTERVAL_MS);
+  if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+  return 4200;
+}
+
 export async function processCommentary(model: Model) {
+  const now = Date.now();
+  const state = model ? (throttle.get(model) ?? { nextAllowedAt: 0, streak: 0 }) : undefined;
+  if (state && state.nextAllowedAt > now) return;
   const jobs = await db.transaction(async (tx) => {
     const due = tx
       .select({ id: ballCommentary.id })
       .from(ballCommentary)
       .where(and(eq(ballCommentary.status, "pending"), sql`${ballCommentary.updatedAt} <= now()`))
-      .orderBy(asc(ballCommentary.createdAt), asc(ballCommentary.id))
-      .limit(4)
+      // After downtime, serve the live feed before catching up on older deliveries.
+      .orderBy(desc(ballCommentary.createdAt), desc(ballCommentary.id))
+      .limit(model ? 1 : 4)
       .for("update", { skipLocked: true });
     return tx
       .update(ballCommentary)
@@ -81,18 +104,55 @@ export async function processCommentary(model: Model) {
         jobs.map((job) => job.ballId),
       ),
     );
+  if (model && state) {
+    throttle.set(model, {
+      nextAllowedAt: Date.now() + commentaryMinIntervalMs(),
+      streak: state.streak,
+    });
+  }
   await Promise.all(
     jobs.map(async (job) => {
       const ball = deliveries.find((row) => row.id === job.ballId);
       if (!ball) return;
-      const line = await compose(
-        model,
-        "Write a concise ball-by-ball commentary line.",
-        deliveryPhrases(ball),
-      );
+      const line = await generateCommentary(model, ball, {
+        functionId: "match.commentary",
+        traceName: "match.commentary",
+        sessionId: "match:" + ball.matchId,
+        tags: ["match", "commentary"],
+        metadata: {
+          matchId: ball.matchId,
+          ballId: ball.id,
+          seq: String(ball.seq),
+          innings: String(ball.inningsNumber),
+        },
+      });
+      if (!line) {
+        if (model) {
+          const prev = throttle.get(model)?.streak ?? 0;
+          const nextStreak = Math.min(prev + 1, 3);
+          const backoffMs = Math.min(60_000, 15_000 * 2 ** (nextStreak - 1));
+          throttle.set(model, { nextAllowedAt: Date.now() + backoffMs, streak: nextStreak });
+        }
+        return;
+      }
+      if (model) {
+        throttle.set(model, {
+          nextAllowedAt: Math.max(
+            throttle.get(model)?.nextAllowedAt ?? 0,
+            Date.now() + commentaryMinIntervalMs(),
+          ),
+          streak: 0,
+        });
+      }
       await db
         .update(ballCommentary)
-        .set({ ...line, status: "ready", updatedAt: sql`now()` })
+        .set({
+          content: line.content,
+          translations: line.translations,
+          model: line.model,
+          status: "ready",
+          updatedAt: sql`now()`,
+        })
         .where(
           and(
             eq(ballCommentary.id, job.id),

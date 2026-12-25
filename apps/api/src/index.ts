@@ -1,10 +1,12 @@
-import { recoverClosedOvers } from "@repo/services";
+import { recoverClosedOvers, startAiTelemetry } from "@repo/services";
 import http from "node:http";
 import { forwardUpgrades } from "./upgrade";
 import { logger } from "@repo/logger";
 import { app as expressApplication } from "./server";
 
 import { env } from "./env";
+
+startAiTelemetry();
 
 async function init() {
   try {

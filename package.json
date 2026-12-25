@@ -9,10 +9,12 @@
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "check-types": "turbo run check-types",
+    "test": "dotenv -- tsx --test apps/realtime/test/budget.test.ts apps/web/feature/match-centre/lib/offline-scorecard.test.ts apps/worker/src/sportmonks.test.ts packages/services/ai/delivery-phrases.test.ts packages/services/ai/generate-commentary.test.ts packages/services/ai/innings-summary.test.ts packages/services/ai/provider.test.ts packages/services/ai/telemetry.test.ts packages/services/cricsheet/model.test.ts packages/services/crowd/model.test.ts packages/services/crowd/sample.test.ts packages/services/demo/model.test.ts packages/services/match/model.test.ts packages/services/prediction/gamification.test.ts packages/services/profile/model.test.ts packages/services/sportmonks/client.test.ts packages/services/sportmonks/model.test.ts",
     "test:realtime": "pnpm --filter @repo/api --filter @repo/gateway --filter @repo/worker build && pnpm --filter @repo/gateway test && dotenv -- node packages/database/test-realtime.mjs"
   },
   "devDependencies": {
     "prettier": "^3.7.4",
+    "tsx": "^4.21.0",
     "turbo": "^2.11.17",
     "typescript": "5.9.2"
   },

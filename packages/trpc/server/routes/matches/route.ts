@@ -1,7 +1,7 @@
 import { matchModel } from "@repo/services";
 import { TRPCError } from "@trpc/server";
 import { z } from "../../schema";
-import { ballService, demoService, matchService } from "../../services";
+import { ballService, demoService, matchService, sportMonksService } from "../../services";
 import { adminProcedure, publicProcedure, router } from "../../trpc";
 import { toTRPCError } from "../../utils/errors";
 import { decodeMatchId } from "../../utils/match-id";
@@ -13,7 +13,10 @@ import {
   matchIdInputSchema,
   matchOutputSchema,
   scoreboardOutputSchema,
+  simulateInputSchema,
   simulateOutputSchema,
+  syncSportMonksInputSchema,
+  syncSportMonksOutputSchema,
 } from "./model";
 
 const TAGS = ["Matches"];
@@ -56,16 +59,29 @@ export const matchesRouter = router({
       }
     }),
 
+  syncSportMonks: adminProcedure
+    .meta({ openapi: { method: "POST", path: getPath("/sportmonks/sync"), tags: TAGS } })
+    .input(syncSportMonksInputSchema)
+    .output(syncSportMonksOutputSchema)
+    .mutation(async ({ input }) => {
+      try {
+        return await sportMonksService.syncFixtures(input ?? {});
+      } catch (error) {
+        return toTRPCError(error);
+      }
+    }),
+
   simulate: adminProcedure
     .meta({ openapi: { method: "POST", path: getPath("/{matchId}/simulate"), tags: TAGS } })
-    .input(matchIdInputSchema)
+    .input(simulateInputSchema)
     .output(simulateOutputSchema)
     .mutation(async ({ input }) => {
       if (input.matchId !== matchModel.DEMO_MATCH_ID) {
         throw new TRPCError({ code: "FORBIDDEN", message: "Only the demo match can be simulated" });
       }
+      const { matchId: _matchId, ...options } = input;
       try {
-        const result = await demoService.simulateMatchBall(matchModel.DEMO_MATCH_ID);
+        const result = await demoService.simulateMatchBall(matchModel.DEMO_MATCH_ID, options);
         return { ok: true as const, ...result };
       } catch (error) {
         return toTRPCError(error);

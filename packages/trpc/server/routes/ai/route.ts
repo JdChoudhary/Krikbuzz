@@ -8,6 +8,8 @@ import {
   commentaryOutput,
   askMatchInputSchema,
   askMatchOutputSchema,
+  summariesInput,
+  summariesOutput,
 } from "./model";
 
 const TAGS = ["AI"];
@@ -24,7 +26,19 @@ export const aiRouter = router({
           decodeMatchId(ctx.req.baseUrl, input.matchId),
           input.since,
           input.limit,
+          input.lang,
         );
+      } catch (error) {
+        return toTRPCError(error);
+      }
+    }),
+  summaries: publicProcedure
+    .meta({ openapi: { method: "GET", path: "/matches/{matchId}/summaries", tags: TAGS } })
+    .input(summariesInput)
+    .output(summariesOutput)
+    .query(async ({ ctx, input }) => {
+      try {
+        return await aiService.summaries(decodeMatchId(ctx.req.baseUrl, input.matchId));
       } catch (error) {
         return toTRPCError(error);
       }

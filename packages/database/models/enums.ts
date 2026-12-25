@@ -30,6 +30,13 @@ export const chatMessageStatusEnum = pgEnum("chat_message_status", [
   "blocked",
 ]);
 
+export const crowdReactionEnum = pgEnum("crowd_reaction", [
+  "excited",
+  "nervous",
+  "frustrated",
+  "disappointed",
+]);
+
 export const aiArtifactStatusEnum = pgEnum("ai_artifact_status", [
   "pending",
   "ready",

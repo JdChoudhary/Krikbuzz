@@ -1,4 +1,4 @@
-import db, { and, eq, innings, matches, sql } from "@repo/database";
+import db, { and, eq, innings, inningsSummaries, matches, sql } from "@repo/database";
 import { BallService } from "../ball";
 import { ServiceError } from "../errors";
 import { BALLS_PER_OVER } from "../match/model";
@@ -6,9 +6,12 @@ import {
   DEMO_MATCH_ID,
   DEMO_MAX_WICKETS,
   DEMO_SIMULATOR_INTERVAL_MS,
+  isManualBallInput,
   nextBattingPair,
   pickBallOutcome,
+  resolveBallOutcome,
   rosterFor,
+  type ManualBallInput,
   type SimulatedBall,
 } from "./model";
 
@@ -18,8 +21,11 @@ export class DemoService {
   constructor(private readonly random: () => number = Math.random) {}
 
   // Serialize batter selection, scoring and innings transitions with the match row.
-  async simulateMatchBall(matchId: string): Promise<SimulatedBall> {
-    const delivery = await this.deliver(matchId, false);
+  async simulateMatchBall(
+    matchId: string,
+    input?: ManualBallInput,
+  ): Promise<SimulatedBall> {
+    const delivery = await this.deliver(matchId, false, input);
     if (!delivery) throw new ServiceError("Demo busy", 409, "DEMO_BUSY");
     return delivery;
   }
@@ -28,7 +34,7 @@ export class DemoService {
     return this.deliver(DEMO_MATCH_ID, true);
   }
 
-  private async deliver(matchId: string, automatic: boolean) {
+  private async deliver(matchId: string, automatic: boolean, input?: ManualBallInput) {
     return db.transaction(async (tx) => {
       if (matchId === DEMO_MATCH_ID) {
         // The fixture loader takes the exclusive form of this lock before replacing history.
@@ -132,7 +138,9 @@ export class DemoService {
         bowlingRoster.bowlers[
           Math.floor(currentInnings.legalBalls / BALLS_PER_OVER) % bowlingRoster.bowlers.length
         ]!;
-      const outcome = pickBallOutcome(this.random);
+      const outcome = isManualBallInput(input)
+        ? resolveBallOutcome(input)
+        : pickBallOutcome(this.random);
 
       const { ball, score } = await this.ballService.appendBall(
         {
@@ -167,6 +175,11 @@ export class DemoService {
           .update(innings)
           .set({ status: "completed", completedAt: new Date() })
           .where(eq(innings.id, currentInnings.id));
+        // Reserve a durable summary job. The worker generates the wording after commit.
+        await tx
+          .insert(inningsSummaries)
+          .values({ matchId, inningsId: currentInnings.id })
+          .onConflictDoNothing({ target: inningsSummaries.inningsId });
         if (matchCompleted) {
           await tx
             .update(matches)
@@ -194,6 +207,7 @@ export class DemoService {
         ballInOver: ball.ballInOver,
         deliveryType: ball.deliveryType,
         runs: ball.runs,
+        extraRuns: ball.extraRuns,
         isWicket: ball.isWicket,
         wicketType: ball.wicketType,
         dismissedPlayer: ball.dismissedPlayer,

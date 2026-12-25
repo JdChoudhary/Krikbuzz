@@ -1,11 +1,12 @@
 import { createChatModerator } from "@repo/services/chat/moderation";
 import { schema } from "./isolate";
+import { checkConcurrentFans } from "@repo/services/storage.test";
+import { registerMatchTests } from "@repo/services/match/index.test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { readFileSync, readdirSync } from "node:fs";
-import { resolve } from "node:path";
 import { after, before, test } from "node:test";
+import { migrationSqlStatements } from "../../../packages/database/test/migrations";
 import { db, eq, user } from "@repo/database";
 import {
   AiService,
@@ -33,12 +34,8 @@ before(async () => {
   created = true;
   const result = await pool.query("SELECT current_schema() AS name");
   assert.equal(result.rows[0].name, schema);
-  const migrations = resolve(__dirname, "../../../packages/database/drizzle");
-  for (const directory of readdirSync(migrations, { withFileTypes: true })
-    .filter((d) => d.isDirectory())
-    .map((d) => d.name)
-    .sort()) {
-    await pool.query(readFileSync(resolve(migrations, directory, "migration.sql"), "utf8"));
+  for (const sql of migrationSqlStatements()) {
+    await pool.query(sql);
   }
   const tables = await pool.query("SELECT to_regclass('balls') AS balls");
   assert.ok(
@@ -54,6 +51,11 @@ after(async () => {
     await pool.end();
   }
 });
+
+registerMatchTests(schema);
+test("concurrent predictions, scoring retries, replay and per-fan chat limits", () =>
+  checkConcurrentFans(schema),
+);
 
 test("commentary survives a paused worker and rejects fabricated model output", async () => {
   const id = await liveMatch("commentary");
@@ -90,16 +92,26 @@ test("commentary survives a paused worker and rejects fabricated model output", 
     [id],
   );
   const model = createModel(
-    { MATCH_LLM_URL: "https://model.invalid/chat", MATCH_LLM_KEY: "stub", MATCH_LLM_MODEL: "test" },
+    { MATCH_LLM_KEY: "stub", MATCH_LLM_MODEL: "test" },
     async (_url, init) => {
-      const { messages } = JSON.parse(String(init?.body));
-      const answer = messages[1].content.includes("Asha")
+      const answer = String(init?.body ?? "").includes("Asha")
         ? "Asha faces Priya. 4 runs added."
         : "Another 999 runs!\nInvented history";
-      return Response.json({ choices: [{ message: { content: answer } }] });
+      return Response.json({
+        candidates: [
+          { content: { role: "model", parts: [{ text: answer }] }, finishReason: "STOP", index: 0 },
+        ],
+      });
     },
   );
-  await Promise.all([processCommentary(model), processCommentary(model)]);
+  const prevMinInterval = process.env.COMMENTARY_MIN_INTERVAL_MS;
+  process.env.COMMENTARY_MIN_INTERVAL_MS = "0";
+  try {
+    await Promise.all([processCommentary(model), processCommentary(model)]);
+  } finally {
+    if (prevMinInterval === undefined) delete process.env.COMMENTARY_MIN_INTERVAL_MS;
+    else process.env.COMMENTARY_MIN_INTERVAL_MS = prevMinInterval;
+  }
   release(pending[0]!.content);
   await paused;
   const lines = await ai.commentary(id);
@@ -214,6 +226,45 @@ test("extras, wickets and the run rate agree with every delivery", async () => {
   await assert.rejects(balls.appendBall({ matchId, runs: 0, deliveryType: "wide" }), {
     statusCode: 400,
   });
+});
+
+test("manual simulation sets runs, extras, wickets and legal balls exactly", async () => {
+  const id = await liveMatch("manual-outcomes");
+  const service = new DemoService(() => 0);
+  const random = await service.simulateMatchBall(id, {});
+  assert.equal(random.seq, 1);
+  assert.equal(random.runs, 0);
+  const six = await service.simulateMatchBall(id, { runs: 6 });
+  assert.equal(six.runs, 6);
+  assert.equal(six.legalBalls, 2);
+  const wicket = await service.simulateMatchBall(id, { isWicket: true, wicketType: "bowled" });
+  assert.equal(wicket.isWicket, true);
+  assert.equal(wicket.wicketType, "bowled");
+  assert.equal(wicket.totalWickets, 1);
+  assert.equal(wicket.legalBalls, 3);
+  const wide = await service.simulateMatchBall(id, { deliveryType: "wide", extraRuns: 1 });
+  assert.equal(wide.runs, 1);
+  assert.equal(wide.legalBalls, 3);
+  const noBall = await service.simulateMatchBall(id, {
+    deliveryType: "no_ball",
+    runs: 4,
+    extraRuns: 1,
+  });
+  assert.equal(noBall.runs, 5);
+  assert.equal(noBall.legalBalls, 3);
+  const board = await matches.getScoreboard(id);
+  assert.equal(board.currentSeq, 5);
+  assert.equal(board.current?.totalRuns, 12);
+  assert.equal(board.current?.totalWickets, 1);
+  assert.equal(board.current?.legalBalls, 3);
+  assert.equal(board.current?.overs, "0.3");
+  assert.equal(board.current?.extras, 2); // One wide and the no-ball penalty.
+  await assert.rejects(service.simulateMatchBall(id, { extraRuns: 1 }), { statusCode: 400 });
+  await assert.rejects(
+    service.simulateMatchBall(id, { deliveryType: "wide", extraRuns: 0 }),
+    { statusCode: 400 },
+  );
+  assert.equal((await matches.requireMatch(id)).currentSeq, 5);
 });
 
 async function clearDemoFixture() {
@@ -510,17 +561,21 @@ test("HTTP replay, scoreboard and bearer permissions for simulation", async (t) 
       const matchId = await liveMatch("chat-moderation");
       const userId = fan.user.id;
       const config = {
-        CHAT_LLM_URL: "https://moderation.invalid/completions",
         CHAT_LLM_MODEL: "test",
         CHAT_LLM_KEY: "test",
         NODE_ENV: "prod",
       };
       let calls = 0;
       const mock = createChatModerator(config, async (_url, options) => {
-        const request = JSON.parse(String(options?.body));
-        assert.equal(request.messages[1].role, "user");
+        const body = String(options?.body ?? "");
+        const messages = ["A subtle insult", "Unexpected verdict", "Incredible catch!"];
+        assert.ok(body.includes(messages[calls]!));
         const content = ["BLOCK", "UNKNOWN", "ALLOW"][calls++];
-        return Response.json({ choices: [{ message: { content } }] });
+        return Response.json({
+          candidates: [
+            { content: { role: "model", parts: [{ text: content }] }, finishReason: "STOP", index: 0 },
+          ],
+        });
       });
       const chat = new ChatService(mock);
       const post = (text: string) => chat.postMessage({ matchId, userId, text });
@@ -756,12 +811,34 @@ test("HTTP replay, scoreboard and bearer permissions for simulation", async (t) 
   assert.equal(direct.status, 200);
   const result = (await direct.json()) as { result: { data: { seq: number } } };
   assert.equal(result.result.data.seq, 4);
+  const postSimulate = (body: string) =>
+    fetch(match + "/simulate", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + fan.token, "Content-Type": "application/json" },
+      body,
+    });
+  const manualResponse = await postSimulate(
+    JSON.stringify({ deliveryType: "no_ball", runs: 4, extraRuns: 1 }),
+  );
+  assert.equal(manualResponse.status, 200);
+  const manualBall = (await manualResponse.json()) as {
+    seq: number;
+    deliveryType: string;
+    runs: number;
+  };
+  assert.equal(manualBall.seq, 5);
+  assert.equal(manualBall.deliveryType, "no_ball");
+  assert.equal(manualBall.runs, 5);
+  const emptyBody = await postSimulate("{}");
+  assert.equal(emptyBody.status, 200);
+  assert.equal(((await emptyBody.json()) as { seq: number }).seq, 6);
+  assert.equal((await postSimulate(JSON.stringify({ extraRuns: 2 }))).status, 400);
   const page = (await (await fetch(match + "/balls?since=0&limit=2")).json()) as {
     balls: { seq: number; id: string }[];
     nextSince: number;
   };
   assert.equal(page.nextSince, 2);
-  const cursor = match + "/balls?since=" + page.nextSince + "&sinceId=" + page.balls[1]!.id;
+  const cursor = match + "/balls?limit=2&since=" + page.nextSince + "&sinceId=" + page.balls[1]!.id;
   const continuation = (await (await fetch(cursor)).json()) as { balls: { seq: number }[] };
   assert.deepEqual(
     continuation.balls.map((b) => b.seq),

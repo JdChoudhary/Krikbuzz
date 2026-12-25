@@ -88,7 +88,7 @@ export class ChatService {
       return row!;
     });
 
-    const blocked = await this.moderate(text).catch(() => {
+    const blocked = await this.moderate(text, { matchId }).catch(() => {
       throw new ServiceError(
         "Moderation unavailable. Try again later.",
         503,

@@ -1,6 +1,10 @@
+import { pushRouter } from "./routes/push/route";
 import { aiRouter } from "./routes/ai/route";
 import { chatRouter } from "./routes/chat/route";
+import { crowdRouter } from "./routes/crowd/route";
 import { predictionsRouter } from "./routes/predictions/route";
+import { profileRouter } from "./routes/profile/route";
+import { statsRouter } from "./routes/stats/route";
 import { router } from "./trpc";
 
 import { healthRouter } from "./routes/health/route";
@@ -8,10 +12,14 @@ import { matchesRouter } from "./routes/matches/route";
 
 export const serverRouter = router({
   health: healthRouter,
+  push: pushRouter,
   ai: aiRouter,
-  chat:chatRouter,
+  chat: chatRouter,
+  crowd: crowdRouter,
   matches: matchesRouter,
   predictions: predictionsRouter,
+  profile: profileRouter,
+  stats: statsRouter,
 });
 
 export { createContext } from "./context";

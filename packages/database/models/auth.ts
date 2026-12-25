@@ -13,6 +13,8 @@ export const user = pgTable("user", {
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
   role: text("role"),
+  /** When true, leaderboards show a generic name in place of the fan's name. */
+  hideLeaderboardName: boolean("hide_leaderboard_name").default(false).notNull(),
   banned: boolean("banned").default(false),
   banReason: text("ban_reason"),
   banExpires: timestamp("ban_expires"),

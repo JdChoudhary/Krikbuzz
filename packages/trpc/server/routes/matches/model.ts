@@ -5,8 +5,10 @@ export const deliveryTypeSchema = z.enum(["legal", "wide", "no_ball", "bye", "le
 
 export const matchOutputSchema = z.object({
   id: z.string(),
+  seriesId: z.string().nullable().optional(),
   title: z.string(),
   venue: z.string().nullable(),
+  providerInfo: matchModel.providerInfoSchema.nullish(),
   homeTeam: z.string(),
   awayTeam: z.string(),
   status: matchModel.matchStatusSchema,
@@ -25,6 +27,36 @@ export const listMatchesInputSchema = z.object({});
 
 export const matchIdInputSchema = z.object({
   matchId: z.string().min(1),
+});
+
+export const syncSportMonksInputSchema = z
+  .object({
+    fixtureId: z.number().int().positive().optional(),
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  })
+  .optional();
+
+export const syncSportMonksOutputSchema = z.object({
+  fixturesFound: z.number().int(),
+  imported: z.number().int(),
+  skipped: z.number().int(),
+  matches: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      status: matchModel.matchStatusSchema,
+    }),
+  ),
+});
+
+export const simulateInputSchema = z.object({
+  matchId: z.string().min(1),
+  runs: z.number().int().min(0).max(36).optional(),
+  isWicket: z.boolean().optional(),
+  wicketType: z.string().trim().min(1).max(40).optional(),
+  deliveryType: deliveryTypeSchema.optional(),
+  extraRuns: z.number().int().min(0).max(36).optional(),
 });
 
 export const scoreboardOutputSchema = matchModel.scoreboardSchema;
@@ -75,6 +107,7 @@ export const simulateOutputSchema = z.object({
   ballInOver: z.number().int(),
   deliveryType: deliveryTypeSchema,
   runs: z.number().int(),
+  extraRuns: z.number().int(),
   isWicket: z.boolean(),
   wicketType: z.string().nullable(),
   dismissedPlayer: z.string().nullable(),

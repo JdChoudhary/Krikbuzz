@@ -1,4 +1,4 @@
-import { PREDICTION_BUCKETS } from "@repo/services";
+import { ACHIEVEMENT_IDS, PREDICTION_BUCKETS } from "@repo/services";
 import { z } from "../../schema";
 
 export const predictionBucketSchema = z.enum(PREDICTION_BUCKETS);
@@ -37,4 +37,24 @@ export const leaderboardEntryOutputSchema = z.object({
   totalPoints: z.number().int(),
   predictionsCount: z.number().int(),
   correctPredictions: z.number().int(),
+});
+
+export const achievementOutputSchema = z.object({
+  id: z.enum(ACHIEVEMENT_IDS),
+  title: z.string(),
+  description: z.string(),
+  earned: z.boolean(),
+  progress: z.number().int(),
+  target: z.number().int(),
+});
+
+export const performanceOutputSchema = z.object({
+  rank: z.number().int().nullable(),
+  totalPoints: z.number().int(),
+  predictionsCount: z.number().int(),
+  correctPredictions: z.number().int(),
+  accuracy: z.number().int(),
+  currentStreak: z.number().int(),
+  bestStreak: z.number().int(),
+  achievements: z.array(achievementOutputSchema),
 });

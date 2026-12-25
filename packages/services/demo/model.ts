@@ -1,4 +1,5 @@
 import type { DeliveryType } from "../ball/model";
+import { ServiceError } from "../errors";
 import { DEMO_MATCH_ID } from "../match/model";
 
 export { DEMO_MATCH_ID };
@@ -200,6 +201,92 @@ export function pickBallOutcome(random: () => number = Math.random): BallOutcome
   };
 }
 
+export interface ManualBallInput {
+  runs?: number;
+  isWicket?: boolean;
+  wicketType?: string;
+  deliveryType?: DeliveryType;
+  extraRuns?: number;
+}
+
+/** True when the admin supplied at least one outcome field instead of asking for a random ball. */
+export function isManualBallInput(input: ManualBallInput | undefined): input is ManualBallInput {
+  return Boolean(
+    input &&
+      [input.runs, input.isWicket, input.wicketType, input.deliveryType, input.extraRuns].some(
+        (value) => value !== undefined,
+      ),
+  );
+}
+
+function boundedRuns(value: number | undefined, field: string): number {
+  const runs = value ?? 0;
+  if (!Number.isInteger(runs) || runs < 0 || runs > 36) {
+    throw new ServiceError(`${field} must be an integer from 0 to 36`, 400, "INVALID_RUNS");
+  }
+  return runs;
+}
+
+/**
+ * Turns an admin delivery request into the stored outcome. `runs` is runs off
+ * the bat, or the total for byes; `extraRuns` is the extras component. A
+ * no-ball with 4 off the bat and 1 extra adds 5 runs to the score. Wides and
+ * no-balls stay illegal deliveries, so they do not count as legal balls.
+ */
+export function resolveBallOutcome(input: ManualBallInput): BallOutcome {
+  const deliveryType = input.deliveryType ?? "legal";
+  let batterRuns = 0;
+  let extraRuns = 0;
+
+  if (deliveryType === "legal") {
+    batterRuns = boundedRuns(input.runs, "runs");
+    if (input.extraRuns !== undefined && input.extraRuns !== 0) {
+      throw new ServiceError(
+        "Legal deliveries cannot have extra runs; use bye, leg_bye, wide or no_ball",
+        400,
+        "INVALID_RUNS",
+      );
+    }
+  } else if (deliveryType === "no_ball") {
+    batterRuns = boundedRuns(input.runs, "runs");
+    extraRuns = input.extraRuns === undefined ? 1 : boundedRuns(input.extraRuns, "extraRuns");
+    if (extraRuns < 1) {
+      throw new ServiceError("A no-ball needs at least 1 extra run", 400, "INVALID_RUNS");
+    }
+  } else if (deliveryType === "wide") {
+    const wideRuns = boundedRuns(input.runs, "runs");
+    const penalty = input.extraRuns === undefined ? 1 : boundedRuns(input.extraRuns, "extraRuns");
+    if (penalty < 1) {
+      throw new ServiceError("A wide needs at least 1 extra run", 400, "INVALID_RUNS");
+    }
+    extraRuns = penalty + wideRuns;
+  } else {
+    const total = input.runs ?? input.extraRuns ?? 1;
+    extraRuns = boundedRuns(total, "runs");
+    if (extraRuns < 1) {
+      throw new ServiceError(`A ${deliveryType} needs at least 1 run`, 400, "INVALID_RUNS");
+    }
+  }
+
+  const isWicket = input.isWicket ?? false;
+  let wicketType: string | undefined;
+  if (isWicket) {
+    wicketType = input.wicketType?.trim() || "bowled";
+    if (wicketType.length > 40) {
+      throw new ServiceError("wicketType must be 40 characters or fewer", 400, "INVALID_WICKET");
+    }
+  }
+
+  return {
+    deliveryType,
+    runs: batterRuns + extraRuns,
+    batterRuns,
+    extraRuns,
+    isWicket,
+    ...(wicketType ? { wicketType } : {}),
+  };
+}
+
 export interface SimulatedBall {
   matchId: string;
   ballId: string;
@@ -209,6 +296,7 @@ export interface SimulatedBall {
   ballInOver: number;
   deliveryType: DeliveryType;
   runs: number;
+  extraRuns: number;
   isWicket: boolean;
   wicketType: string | null;
   dismissedPlayer: string | null;
