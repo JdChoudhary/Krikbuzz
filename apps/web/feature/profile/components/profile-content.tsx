@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ArrowUpRight,
   CalendarDays,
@@ -82,15 +82,12 @@ function NameForm({
   user: ProfileUser;
   onSaved: () => Promise<void> | void;
 }) {
-  const [name, setName] = useState(user.name);
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [saving, setSaving] = useState(false);
+  const name = nameDraft ?? user.name;
   const dirty = name.trim() !== user.name;
-
-  useEffect(() => {
-    setName(user.name);
-  }, [user.name]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -110,6 +107,7 @@ function NameForm({
         return;
       }
       await onSaved();
+      setNameDraft(null);
       setSuccess(true);
     } catch {
       setError("Could not reach the server. Try again.");
@@ -133,7 +131,7 @@ function NameForm({
             maxLength={PROFILE_NAME_MAX}
             name="name"
             onChange={(event) => {
-              setName(event.target.value);
+              setNameDraft(event.target.value);
               setError(null);
               setSuccess(false);
             }}
@@ -176,13 +174,9 @@ function NameForm({
 function LeaderboardPrivacy({ user }: { user: ProfileUser }) {
   const { profile, isError, error, isLoading, refetch } = useProfile();
   const { updateVisibility, isPending } = useUpdateLeaderboardVisibility();
-  const [hidden, setHidden] = useState(false);
+  const [hiddenOverride, setHiddenOverride] = useState<boolean | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (profile) setHidden(profile.hideLeaderboardName);
-  }, [profile]);
 
   if (isLoading) {
     return (
@@ -208,19 +202,22 @@ function LeaderboardPrivacy({ user }: { user: ProfileUser }) {
     );
   }
 
+  const hidden = hiddenOverride ?? profile.hideLeaderboardName;
+
   const toggle = async (next: boolean) => {
-    setHidden(next);
+    setHiddenOverride(next);
     setStatus(null);
     setSaveError(null);
     try {
       await updateVisibility({ hideLeaderboardName: next });
+      setHiddenOverride(null);
       setStatus(
         next
           ? "Your name is now hidden on the leaderboard."
           : "Your name is visible on the leaderboard again.",
       );
     } catch {
-      setHidden(!next);
+      setHiddenOverride(null);
       setSaveError("Could not save this setting. Try again.");
     }
   };

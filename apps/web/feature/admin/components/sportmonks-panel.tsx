@@ -6,9 +6,18 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useSyncSportMonks } from "~/hooks/api/matches";
 
+const DAY_MS = 86_400_000;
+
+function defaultDate(offsetDays: number) {
+  return new Date(Date.now() + offsetDays * DAY_MS).toISOString().slice(0, 10);
+}
+
+const DEFAULT_FROM = defaultDate(-30);
+const DEFAULT_TO = defaultDate(7);
+
 export function SportMonksPanel() {
-  const [from, setFrom] = useState(new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
-  const [to, setTo] = useState(new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
+  const [from, setFrom] = useState(DEFAULT_FROM);
+  const [to, setTo] = useState(DEFAULT_TO);
   const sync = useSyncSportMonks();
   const [feedback, setFeedback] = useState<{ tone: "status" | "error"; text: string } | null>(null);
 
