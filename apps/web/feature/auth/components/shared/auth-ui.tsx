@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from "react";
 
+import { BrandMark } from "@/components/brand-mark";
 import { cn } from "@/lib/utils";
 import { passwordStrength } from "../../lib/auth-utils";
 
@@ -28,37 +29,10 @@ export interface AuthAside {
   points?: string[];
 }
 
-function BrandIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="2"
-      viewBox="0 0 24 24"
-    >
-      <rect height="16" rx="2.5" width="12" x="3" y="4" />
-      <path d="M7 9h4M7 13h4M7 17h2" />
-      <path d="m16.5 11 2 2 3-4" />
-    </svg>
-  );
-}
-
 function Brand({ inverted = false }: { inverted?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2.5">
-      <span
-        className={cn(
-          "grid size-8 place-items-center rounded-lg",
-          inverted ? "bg-white text-zinc-950" : "bg-foreground text-background",
-        )}
-      >
-        <BrandIcon className="size-4" />
-      </span>
-      <span className="text-base font-semibold tracking-tight">Krikbuzz</span>
+      <BrandMark inverted={inverted} />
     </span>
   );
 }

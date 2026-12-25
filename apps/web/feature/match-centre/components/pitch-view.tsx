@@ -18,13 +18,13 @@ function markerFor(role: PitchSpot["role"]): {
   switch (role) {
     case "striker":
     case "nonStriker":
-      return { circle: "fill-foreground stroke-foreground", text: "fill-background" };
+      return { circle: "fill-lime-200 stroke-emerald-900", text: "fill-slate-950" };
     case "bowler":
-      return { circle: "fill-sky-500 stroke-sky-500", text: "fill-white" };
+      return { circle: "fill-blue-800 stroke-white", text: "fill-white" };
     case "keeper":
       return { circle: "fill-card stroke-foreground", text: "fill-foreground" };
     default:
-      return { circle: "fill-card stroke-border", text: "fill-muted-foreground" };
+      return { circle: "fill-white stroke-emerald-900", text: "fill-emerald-950" };
   }
 }
 
@@ -37,22 +37,15 @@ interface LiveSpot {
   highlighted: boolean;
 }
 
-export function PitchView({
-  scoreboard,
-  data,
-}: {
-  scoreboard: Scoreboard;
-  data: ScorecardData;
-}) {
+export function PitchView({ scoreboard, data }: { scoreboard: Scoreboard; data: ScorecardData }) {
   const current = scoreboard.current;
   const striker =
     data.batting.find((batter) => batter.onStrike) ??
     data.batting.find((batter) => batter.status === "batting") ??
     null;
   const nonStriker: BattingRow | null =
-    data.batting.find(
-      (batter) => batter.status === "batting" && batter.name !== striker?.name,
-    ) ?? null;
+    data.batting.find((batter) => batter.status === "batting" && batter.name !== striker?.name) ??
+    null;
   const bowler: BowlingRow | null =
     data.bowling.find((row) => row.current) ?? data.bowling[0] ?? null;
   const fieldingTeam = current?.bowlingTeam ?? "Fielding side";
@@ -104,13 +97,13 @@ export function PitchView({
   return (
     <section
       aria-labelledby="pitch-view-heading"
-      className="relative flex h-full scroll-mt-32 flex-col"
+      className="relative flex scroll-mt-32 flex-col rounded-2xl border bg-card p-4 shadow-sm"
       id="field"
     >
       <div className="mb-2.5 flex flex-wrap items-end justify-between gap-2 sm:mb-3 sm:gap-3">
         <div>
           <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-            On the field
+            Fielding positions
           </p>
           <h2
             className="text-lg font-semibold tracking-tight text-foreground sm:text-xl"
@@ -125,10 +118,10 @@ export function PitchView({
         </span>
       </div>
 
-      <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border bg-card shadow-sm">
-        <div className="relative flex flex-1 items-center justify-center bg-muted/30 p-2 min-[380px]:p-3 sm:p-4">
+      <div className="flex flex-1 flex-col overflow-hidden rounded-xl bg-emerald-50 dark:bg-emerald-950/50">
+        <div className="relative flex flex-1 items-center justify-center pt-7 pb-1">
           {live && hasLivePlayers && (
-            <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border bg-card/90 px-2 py-0.5 text-[10px] font-medium text-muted-foreground backdrop-blur-sm">
+            <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border bg-card/90 px-2 py-0.5 text-xs font-medium text-muted-foreground backdrop-blur-sm">
               <span aria-hidden="true" className="relative flex size-1.5">
                 <span className="absolute inline-flex size-full animate-ping rounded-full bg-sky-500 opacity-60" />
                 <span className="relative inline-flex size-1.5 rounded-full bg-sky-500" />
@@ -145,8 +138,8 @@ export function PitchView({
           >
             <defs>
               <radialGradient cx="50%" cy="50%" id="pitch-grass" r="50%">
-                <stop offset="0%" stopColor="currentColor" stopOpacity="0.10" />
-                <stop offset="100%" stopColor="currentColor" stopOpacity="0.03" />
+                <stop offset="0%" stopColor="#68ba72" />
+                <stop offset="100%" stopColor="#187958" />
               </radialGradient>
             </defs>
 
@@ -169,7 +162,7 @@ export function PitchView({
             />
 
             <rect
-              className="fill-background stroke-border"
+              className="fill-amber-200 stroke-white"
               height="100"
               rx="2"
               strokeWidth="1"
@@ -207,7 +200,7 @@ export function PitchView({
                     strokeWidth="1.5"
                   />
                   <text
-                    className={`pointer-events-none select-none text-[9px] font-bold sm:text-[8px] ${marker.text}`}
+                    className={`pointer-events-none select-none text-[10px] font-bold ${marker.text}`}
                     dominantBaseline="central"
                     textAnchor="middle"
                     x={spot.x}
@@ -216,7 +209,7 @@ export function PitchView({
                     {short}
                   </text>
                   <text
-                    className="pointer-events-none select-none fill-muted-foreground text-[8px] font-medium sm:text-[7px]"
+                    className="pointer-events-none select-none fill-white text-[10px] font-semibold [paint-order:stroke] stroke-emerald-950 [stroke-width:2.5px]"
                     dominantBaseline="hanging"
                     textAnchor="middle"
                     x={spot.x}

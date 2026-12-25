@@ -697,12 +697,14 @@ function InfoCard({
 }
 
 export function LiveScorecard({
+  offline = false,
   scoreboard,
   data,
   balls,
   loading = false,
   error = null,
 }: {
+  offline?: boolean;
   scoreboard: Scoreboard;
   data: ScorecardData;
   balls: BallItem[];
@@ -738,6 +740,31 @@ export function LiveScorecard({
     () => inningsData.batting.map((row) => row.name),
     [inningsData.batting],
   );
+
+  if (isCompleted && scoreboard.providerInfo) {
+    const info = scoreboard.providerInfo;
+    return (
+      <section aria-label="Final scorecard" className="rounded-2xl border bg-card p-4 sm:p-6">
+        <h2 className="text-lg font-semibold">{info.result ?? "Final scorecard"}</h2>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {inningsList.map((row) => (
+            <div key={row.id} className="rounded-xl border p-4">
+              <h3 className="font-medium">{row.battingTeam}</h3>
+              <p className="mt-2 text-2xl font-semibold tabular-nums">
+                {row.totalRuns}/{row.totalWickets}{" "}
+                <span className="text-sm font-normal text-muted-foreground">{row.overs} overs</span>
+              </p>
+              <p className="mt-2 text-sm tabular-nums">
+                Run rate {row.runRate.toFixed(2)}
+                {info.extrasAvailable.includes(row.inningsNumber) && <> · Extras {row.extras}</>}
+              </p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 text-xs text-muted-foreground">Sportmonks innings totals. Individual player figures are unavailable here.</p>
+      </section>
+    );
+  }
 
   const battingSection = (
     <>
@@ -791,7 +818,7 @@ export function LiveScorecard({
             className="text-sm font-semibold tracking-tight sm:text-base"
             id="live-scorecard-heading"
           >
-            {isCompleted ? "Scorecard" : "Live scorecard"}
+            {offline ? "Saved scorecard" : isCompleted ? "Scorecard" : "Live scorecard"}
           </h2>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
             {isCompleted

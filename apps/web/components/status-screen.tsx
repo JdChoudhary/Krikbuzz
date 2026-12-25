@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export function StatusScreen({
+  brand,
   code,
   eyebrow,
   title,
@@ -12,6 +13,7 @@ export function StatusScreen({
   children,
   className,
 }: {
+  brand?: ReactNode;
   code?: string;
   eyebrow?: string;
   title: string;
@@ -38,6 +40,7 @@ export function StatusScreen({
         }}
       />
       <div className="relative w-full max-w-md text-center">
+        {brand && <div className="mb-6 flex justify-center">{brand}</div>}
         {code && (
           <p
             aria-hidden="true"

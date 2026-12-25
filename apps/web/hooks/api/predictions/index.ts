@@ -40,6 +40,22 @@ export const useSubmitPrediction = () => {
   };
 };
 
+export function useFanPerformance(matchId: string, enabled = true) {
+  const trpc = useTRPC();
+  const query = useQuery({
+    ...trpc.predictions.performance.queryOptions({ matchId }),
+    enabled: Boolean(matchId) && enabled,
+    refetchInterval: 3000,
+  });
+  return {
+    performance: query.data,
+    error: query.error,
+    isError: query.isError,
+    isLoading: query.isLoading,
+    refetch: query.refetch,
+  };
+}
+
 export function usePredictionWindow(matchId: string) {
   const trpc = useTRPC();
   return useQuery({

@@ -173,6 +173,11 @@ export function dismissalText(
 
 export function getMatchResult(scoreboard: Scoreboard | undefined): MatchResult | null {
   if (!scoreboard || scoreboard.status !== "completed") return null;
+  if(scoreboard.matchId.startsWith("sm-")){
+    const text=scoreboard.providerInfo?.result ?? scoreboard.title.split(" — ")[1] ?? "Completed";
+    const winnerTeam=scoreboard.providerInfo?.winner ?? scoreboard.innings.find(i=>text.startsWith(i.battingTeam+" won"))?.battingTeam??null;
+    return {text,winnerTeam};
+  }
   const current = scoreboard.current;
   if (!current || current.targetRuns === null) {
     // No chase data: compare totals if there are two innings.

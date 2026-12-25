@@ -3,26 +3,37 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { FormAlert } from "~/feature/auth/components/shared";
-import { authApiBaseUrl, authClient } from "~/feature/auth/lib/auth-client";
+import { authClient } from "~/feature/auth/lib/auth-client";
+import { useSimulateBall } from "~/hooks/api/matches";
 
 import {
   AdminAccessScreen,
   AdminHeader,
   AdminLoading,
+  DashboardStats,
+  DataSyncPanel,
   ImpersonationNotice,
   SimulatePanel,
+  SportMonksPanel,
   UserList,
   UserSearch,
 } from "./components";
 import { errorMessage, roleIncludes } from "./lib/admin-utils";
+import type { SimulateRequest } from "./lib/simulate-input";
 import {
   PAGE_SIZE,
   type AdminFeedback,
   type AdminSession,
   type AdminUser,
   type SessionsState,
-  type SimulateResult,
 } from "./lib/types";
 
 export function AdminDashboard() {
@@ -54,7 +65,7 @@ export function AdminDashboard() {
   const [sessionsByUser, setSessionsByUser] = useState<Record<string, SessionsState>>({});
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
-  const [simulatePending, setSimulatePending] = useState(false);
+  const simulate = useSimulateBall();
   const [simulateResult, setSimulateResult] = useState<string | null>(null);
   const [simulateError, setSimulateError] = useState<string | null>(null);
 
@@ -375,37 +386,17 @@ export function AdminDashboard() {
     }
   };
 
-  const handleSimulate = async () => {
-    setSimulatePending(true);
+  const handleSimulate = async (input: SimulateRequest) => {
     setSimulateResult(null);
     setSimulateError(null);
     try {
-      const response = await fetch(`${authApiBaseUrl}/api/matches/demo/simulate`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-      const payload = (await response.json().catch(() => null)) as SimulateResult | null;
-      if (!response.ok) {
-        setSimulateError(payload?.error ?? `Simulation failed with status ${response.status}.`);
-        return;
-      }
-      if (payload) {
-        const overBall =
-          payload.overNumber !== undefined && payload.ballInOver !== undefined
-            ? `${payload.overNumber}.${payload.ballInOver}`
-            : "next ball";
-        setSimulateResult(
-          `Ball #${payload.seq ?? "?"} at over ${overBall}: ${payload.deliveryType ?? "legal"} ${payload.runs ?? 0} run${payload.runs === 1 ? "" : "s"}${payload.isWicket ? " and a wicket" : ""}. Score ${payload.totalRuns ?? 0}/${payload.totalWickets ?? 0}.`,
-        );
-      } else {
-        setSimulateResult("Simulated one ball for the demo match.");
-      }
+      const payload = await simulate.simulateBall({ matchId: "demo", ...input });
+      const overBall = `${payload.overNumber}.${payload.ballInOver}`;
+      setSimulateResult(
+        `Ball #${payload.seq} at over ${overBall}: ${payload.deliveryType} ${payload.runs} run${payload.runs === 1 ? "" : "s"}${payload.isWicket ? ` (${payload.wicketType ?? "wicket"})` : ""}. Score ${payload.totalRuns}/${payload.totalWickets}.`,
+      );
     } catch (error) {
-      setSimulateError(errorMessage(error, "Could not reach the simulation endpoint."));
-    } finally {
-      setSimulatePending(false);
+      setSimulateError(errorMessage(error, "Could not simulate the ball."));
     }
   };
 
@@ -439,42 +430,69 @@ export function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-svh bg-muted/40 text-foreground [&_button:enabled]:cursor-pointer [&_button]:transition-colors [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-ring">
+    <div className="min-h-svh bg-muted/30 text-foreground [&_button:enabled]:cursor-pointer [&_button]:transition-colors [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-ring">
       <a
-        className="sr-only focus:not-sr-only focus:absolute focus:z-20 focus:bg-card focus:p-3"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-card focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:shadow-lg"
         href="#main-content"
       >
         Skip to dashboard
       </a>
       <AdminHeader adminName={sessionUser.name} onSignOut={handleSignOut} />
-      <main
-        className="mx-auto max-w-6xl space-y-5 px-4 pb-14 pt-6 sm:space-y-7 sm:px-8 sm:pt-9"
-        id="main-content"
-      >
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Admin dashboard</h1>
-        <SimulatePanel
-          error={simulateError}
-          onSimulate={handleSimulate}
-          pending={simulatePending}
-          result={simulateResult}
-        />
-
-        <section
-          className="min-w-0 rounded-2xl border bg-card shadow-sm"
-          aria-labelledby="admin-users-heading"
+      <div className="lg:pl-64">
+        <main
+          className="mx-auto max-w-7xl space-y-5 px-4 pb-14 pt-5 sm:space-y-6 sm:px-6 sm:pt-7 lg:px-8 lg:pt-8"
+          id="main-content"
+          tabIndex={-1}
         >
+          <header className="scroll-mt-28" id="overview">
+            <p className="text-xs font-medium text-muted-foreground">Admin workspace</p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Dashboard</h1>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+              Monitor the live demo, run quick simulations and manage fan accounts.
+            </p>
+          </header>
+
+          <DashboardStats
+            filtered={Boolean(search) || filter !== "all"}
+            loadingUsers={loadingUsers}
+            totalUsers={total}
+          />
+
+          <div className="scroll-mt-28" id="simulator">
+            <SimulatePanel
+              error={simulateError}
+              onSimulate={handleSimulate}
+              pending={simulate.isPending}
+              result={simulateResult}
+            />
+          </div>
+
+          <SportMonksPanel />
+
+          <DataSyncPanel />
+
+          <section
+            className="min-w-0 scroll-mt-28 rounded-2xl border bg-card shadow-sm"
+            aria-labelledby="admin-users-heading"
+            id="users"
+          >
           <div className="flex flex-col gap-4 p-4 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
-            <h2
-              id="admin-users-heading"
-              className="flex items-center gap-2.5 text-lg font-semibold tracking-tight"
-            >
-              User accounts
-              {!loadingUsers && !usersError && (
-                <span className="rounded-md bg-muted px-2 py-1 text-xs font-semibold tabular-nums text-muted-foreground">
-                  {total.toLocaleString()}
-                </span>
-              )}
-            </h2>
+            <div>
+              <h2
+                id="admin-users-heading"
+                className="flex items-center gap-2.5 text-lg font-semibold tracking-tight"
+              >
+                User accounts
+                {!loadingUsers && !usersError && (
+                  <span className="rounded-md bg-muted px-2 py-1 text-xs font-semibold tabular-nums text-muted-foreground">
+                    {total.toLocaleString()}
+                  </span>
+                )}
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Search, change roles and manage sessions for every account.
+              </p>
+            </div>
             <div className="flex min-w-0 flex-col gap-2 sm:flex-row lg:w-[590px]">
               <UserSearch
                 loading={loadingUsers}
@@ -485,20 +503,33 @@ export function AdminDashboard() {
                 value={searchInput}
               />
 
-              <select
-                aria-label="Filter accounts"
-                className="h-11 cursor-pointer rounded-lg border border-input bg-background px-3 text-sm font-medium"
+              <Select
+                items={{
+                  all: "All accounts",
+                  fan: "Fans",
+                  admin: "Admins",
+                  banned: "Banned",
+                }}
                 value={filter}
-                onChange={(e) => {
+                onValueChange={(value) => {
+                  if (!value) return;
                   setPage(0);
-                  setFilter(e.target.value);
+                  setFilter(value);
                 }}
               >
-                <option value="all">All accounts</option>
-                <option value="fan">Fans</option>
-                <option value="admin">Admins</option>
-                <option value="banned">Banned</option>
-              </select>
+                <SelectTrigger
+                  aria-label="Filter accounts"
+                  className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm font-medium data-[size=default]:h-11 sm:w-40"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectItem value="all">All accounts</SelectItem>
+                  <SelectItem value="fan">Fans</SelectItem>
+                  <SelectItem value="admin">Admins</SelectItem>
+                  <SelectItem value="banned">Banned</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
           {(search || filter !== "all") && (
@@ -573,8 +604,9 @@ export function AdminDashboard() {
             total={total}
             users={users}
           />
-        </section>
-      </main>
+          </section>
+        </main>
+      </div>
     </div>
   );
 }
