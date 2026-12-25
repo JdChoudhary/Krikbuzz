@@ -138,7 +138,7 @@ function MatchCycle({
           >
             {scoreboardQuery.isLoading ? (
               <div className="grid gap-4 sm:gap-6" role="status" aria-label="Loading match">
-                <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                   <div className="h-80 animate-pulse rounded-2xl bg-muted sm:h-[420px] lg:h-[540px]" />
                   <div className="h-80 animate-pulse rounded-2xl bg-muted sm:h-[420px] lg:h-[540px]" />
                 </div>
@@ -196,12 +196,12 @@ function MatchCycle({
                       className={
                         scoreboard.status === "completed"
                           ? "grid gap-4 sm:gap-6"
-                          : "grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:items-start"
+                          : "grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start"
                       }
                     >
                       <MatchHero data={scorecard} scoreboard={scoreboard} />
                       {scoreboard.status !== "completed" && (
-                        <div className="grid min-w-0 gap-4 sm:gap-5">
+                        <div className="grid min-w-0 gap-4 sm:gap-6">
                           {predictionPanel}
                           <WinVoteCard
                             matchId={matchId + ":" + cycle}
@@ -213,7 +213,7 @@ function MatchCycle({
                     </div>
                     {!imported && (
                       <>
-                        <div className="grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)] lg:items-stretch">
+                        <div className="grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-stretch">
                           <MatchMomentum
                             board={scoreboard}
                             balls={balls}
@@ -265,7 +265,7 @@ function MatchCycle({
                 <div
                   className={
                     overview
-                      ? "grid gap-4 sm:gap-6 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] md:items-start"
+                      ? "grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start"
                       : "contents"
                   }
                 >

@@ -22,6 +22,7 @@ function Pick({ matchId, target }: { matchId: string; target: Target }) {
   const { innings, over, cycleStart, saved } = target;
   return (
     <PredictionPanel
+      context={`${target.title} · Innings ${target.innings}`}
       nextOver={over}
       hasEligibleOver={over < target.limit}
       matchStatus={target.status}
@@ -76,10 +77,7 @@ function FanPicks({ matchId }: { matchId: string }) {
       </div>
     );
   return (
-    <div className="space-y-3">
-      <p className="text-sm font-medium">
-        {data.title} · Innings {data.innings}
-      </p>
+    <div className="space-y-4 sm:space-y-6">
       <Pick
         key={[matchId, data.cycleStart, data.inningsId, data.innings, data.over].join(":")}
         matchId={matchId}

@@ -24,10 +24,10 @@ export function MatchHeader({
         : "Upcoming";
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-6 lg:px-8">
+      <div className="mx-auto grid max-w-6xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-4 py-2.5 sm:gap-3 sm:px-6 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-8">
         <Brand className="max-sm:[&_span]:hidden" />
 
-        <p className="min-w-0 flex-1 truncate px-1 text-center text-sm font-semibold text-foreground sm:text-base">
+        <p className="min-w-0 truncate px-1 text-center text-sm font-semibold text-foreground sm:text-base lg:max-w-[10rem] xl:max-w-[14rem] 2xl:max-w-[22rem]">
           {title.split(" — ")[0]}
         </p>
 
@@ -49,7 +49,7 @@ export function MatchHeader({
           </span>
           <WicketAlerts matchId={matchId} ended={status === "completed" && matchId !== "demo"} />
           <SoundToggle />
-          <PwaInstall className="hidden sm:inline-flex" />
+          <PwaInstall className="hidden xl:inline-flex" />
           <div className="hidden sm:block">
             <AccountMenu />
           </div>

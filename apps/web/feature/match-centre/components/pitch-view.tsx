@@ -97,23 +97,18 @@ export function PitchView({ scoreboard, data }: { scoreboard: Scoreboard; data: 
   return (
     <section
       aria-labelledby="pitch-view-heading"
-      className="relative flex scroll-mt-32 flex-col rounded-2xl border bg-card p-4 shadow-sm"
+      className="relative flex scroll-mt-32 flex-col rounded-2xl border bg-card p-4 shadow-sm sm:p-5"
       id="field"
     >
-      <div className="mb-2.5 flex flex-wrap items-end justify-between gap-2 sm:mb-3 sm:gap-3">
-        <div>
-          <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-            Fielding positions
-          </p>
-          <h2
-            className="text-lg font-semibold tracking-tight text-foreground sm:text-xl"
-            id="pitch-view-heading"
-          >
-            Pitch view
-          </h2>
-        </div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2
+          className="text-sm font-semibold tracking-tight text-foreground"
+          id="pitch-view-heading"
+        >
+          Pitch view
+        </h2>
         <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
-          <Shield className="size-3" />
+          <Shield aria-hidden="true" className="size-3" />
           <span className="max-w-28 truncate sm:max-w-none">{fieldingTeam} fielding</span>
         </span>
       </div>

@@ -32,6 +32,7 @@ function StatePill({
 }
 
 export function PredictionPanel({
+  context,
   nextOver,
   hasEligibleOver,
   matchStatus,
@@ -43,6 +44,7 @@ export function PredictionPanel({
   pending,
   error,
 }: {
+  context?: string;
   nextOver: number;
   hasEligibleOver: boolean;
   matchStatus: "upcoming" | "live" | "completed";
@@ -74,9 +76,14 @@ export function PredictionPanel({
       className="scroll-mt-32 rounded-2xl border bg-card p-4 shadow-sm sm:p-5"
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold tracking-tight" id="prediction-heading">
-          Predict next over
-        </h2>
+        <div className="min-w-0">
+          <h2 className="text-sm font-semibold tracking-tight" id="prediction-heading">
+            Predict next over
+          </h2>
+          {context && (
+            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{context}</p>
+          )}
+        </div>
         {state === "open" && <StatePill label="Open" tone="open" />}
         {state === "saved" && <StatePill label="Saved" tone="saved" />}
         {state === "locked" && <StatePill label="Locked" tone="locked" />}

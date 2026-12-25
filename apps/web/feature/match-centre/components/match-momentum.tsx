@@ -29,10 +29,10 @@ export function MatchMomentum({
   return (
     <section
       aria-labelledby="momentum-heading"
-      className="min-w-0 rounded-2xl border bg-card p-4 shadow-sm sm:p-6"
+      className="min-w-0 rounded-2xl border bg-card p-4 shadow-sm sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="momentum-heading" className="font-semibold tracking-tight">
+        <h2 id="momentum-heading" className="text-sm font-semibold tracking-tight">
           Match momentum
         </h2>
         <div className="flex rounded-xl bg-muted p-1">
