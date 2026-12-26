@@ -3,35 +3,41 @@ import {
   backfillInningsSummaries,
   createAskModel,
   createCommentaryModel,
-  processCommentary,
+  writeCachedCommentary,
+  refreshCommentary,
   processInningsSummaries,
 } from "@repo/services";
 import { setTimeout as wait } from "node:timers/promises";
 
 export function startCommentary() {
-  const commentaryModel = createCommentaryModel();
-  const summaryModel = createAskModel();
-  let stopped = false;
-  async function loop() {
-    let repairAt = 0;
-    while (!stopped) {
+  const model = createCommentaryModel();
+  const summaries = createAskModel();
+  const controller = new AbortController();
+  async function loop(name: string, delay: number, work: () => Promise<unknown>) {
+    while (!controller.signal.aborted) {
       try {
-        await processCommentary(commentaryModel);
-        await processInningsSummaries(summaryModel);
-        if (Date.now() >= repairAt) {
-          repairAt = Date.now() + 60000;
-          await backfillCommentary();
-          await backfillInningsSummaries();
-        }
-      } catch {
-        console.warn("Commentary work deferred");
+        await work();
+      } catch (error) {
+        console.warn(
+          "Commentary work deferred",
+          name,
+          error instanceof Error ? error.name : "UnknownError",
+        );
       }
-      if (!stopped) await wait(500);
+      await wait(delay, undefined, { signal: controller.signal }).catch(() => undefined);
     }
   }
-  const running = loop();
+  const running = [
+    loop("deliveries", 300, writeCachedCommentary),
+    loop("variants", 15000, () => refreshCommentary(model)),
+    loop("summaries", 3000, () => processInningsSummaries(summaries)),
+    loop("repair", 60000, async () => {
+      await backfillCommentary();
+      await backfillInningsSummaries();
+    }),
+  ];
   return async () => {
-    stopped = true;
-    await running;
+    controller.abort();
+    await Promise.all(running);
   };
 }
