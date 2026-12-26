@@ -1,5 +1,5 @@
 import { z } from "../../schema";
-import { cricLiveService, cricsheetService, statsService } from "../../services";
+import { cricsheetService, statsService } from "../../services";
 import { adminProcedure, publicProcedure, router } from "../../trpc";
 import { toTRPCError } from "../../utils/errors";
 
@@ -111,16 +111,6 @@ export const statsRouter = router({
             updatedAt: z.date(),
           }),
         ),
-        cricliveQuota: z.object({
-          provider: z.string(),
-          quotaDate: z.string(),
-          used: z.number().int(),
-          limit: z.number().int(),
-          remaining: z.number().int(),
-          lastCallAt: z.date().nullable(),
-          lastEndpoint: z.string().nullable(),
-          lastStatus: z.number().int().nullable(),
-        }),
       }),
     )
     .query(async () => {
@@ -154,38 +144,6 @@ export const statsRouter = router({
     .mutation(async ({ input }) => {
       try {
         return await cricsheetService.syncFromUrl(input ?? {});
-      } catch (error) {
-        return toTRPCError(error);
-      }
-    }),
-
-  syncCricLive: adminProcedure
-    .meta({ openapi: { method: "POST", path: "/admin/sync/criclive", tags: TAGS } })
-    .input(z.object({ mode: z.enum(["schedule", "live"]).default("live") }).optional())
-    .output(
-      z.object({
-        fixturesFound: z.number().int(),
-        savedCount: z.number().int(),
-        quota: z.object({
-          used: z.number().int(),
-          limit: z.number().int(),
-          remaining: z.number().int(),
-        }),
-      }),
-    )
-    .mutation(async ({ input }) => {
-      try {
-        const mode = input?.mode ?? "live";
-        const result =
-          mode === "schedule"
-            ? await cricLiveService.syncSchedule()
-            : await cricLiveService.syncLive();
-        const quota = await cricLiveService.getQuotaStatus();
-        return {
-          fixturesFound: result.fixturesFound,
-          savedCount: result.matches.length,
-          quota: { used: quota.used, limit: quota.limit, remaining: quota.remaining },
-        };
       } catch (error) {
         return toTRPCError(error);
       }

@@ -4,12 +4,6 @@ export { MatchService } from "./match";
 export * as matchModel from "./match/model";
 export { SportMonksService } from "./sportmonks";
 export { CricsheetService, CRICSHEET_JOB_ID } from "./cricsheet";
-export { CricLiveClient, CRICLIVE_PROVIDER } from "./criclive/client";
-export {
-  CricLiveService,
-  CRICLIVE_LIVE_JOB_ID,
-  CRICLIVE_SCHEDULE_JOB_ID,
-} from "./criclive";
 export { StatsService, type StatsFormatFilter, type StatsSortBy } from "./stats";
 export { BallService } from "./ball";
 export { MAX_REPLAY_BALLS } from "./ball/model";
