@@ -12,7 +12,7 @@ Web/PWA ──HTTP──> API (Express + tRPC/OpenAPI) ──> PostgreSQL
                  │                       ▲
                  └── replay reads ──> PostgreSQL
                                          ▲
-Workers: simulator, commentary, push, SportMonks, CricLive, Cricsheet
+Workers: simulator, commentary, push, SportMonks, Cricsheet
 ```
 
 - **API** (`apps/api`, port 8000): serves REST and tRPC, Better Auth signup and

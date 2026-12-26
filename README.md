@@ -46,7 +46,7 @@ The web app opens the demo match at `http://localhost:3000/matches/demo`.
 
 The development worker defaults to `all`. The built worker defaults to
 `publisher`. Set `WORKER_ROLE` to `simulator`, `publisher`, `commentary`,
-`push`, `sportmonks`, `criclive`, `cricsheet`, or `all` to choose roles.
+`push`, `sportmonks`, `cricsheet`, or `all` to choose roles.
 Only the reserved `demo` match is advanced automatically by the simulator.
 
 ## API contract
@@ -294,7 +294,7 @@ Review the generated SQL, then apply it with
 seeding and local demo resets. Never regenerate from the auth baseline against a
 database that already has cricket tables.
 
-### SportMonks, CricLive, and Cricsheet
+### SportMonks and Cricsheet
 
 These imports are optional and disabled by default. Configure their credentials
 in the root `.env`, run `bash setup.sh`, and restart the API and worker.
@@ -308,9 +308,6 @@ in the root `.env`, run `bash setup.sh`, and restart the API and worker.
   deliveries, player scorecards or commentary. Imported score updates publish
   full `score` snapshots through Redis; only delivery-based matches support
   sequenced over predictions and ball replay.
-- **CricLive**: set `CRICLIVE_ENABLED=true` and `CRICLIVE_API_KEY`. Requests are
-  capped by the PostgreSQL `api_quota_usage` table (`CRICLIVE_DAILY_LIMIT`,
-  default 100/day).
 - **Cricsheet**: set `CRICSHEET_ENABLED=true`. The `cricsheet` worker imports
   historical archives for series and player statistics.
 
@@ -350,7 +347,7 @@ one. See `packages/services/prediction/gamification.ts` for thresholds.
 | `NEXT_PUBLIC_WS_URL` | same-origin `/ws` | Public WebSocket endpoint for the web app |
 | `API_URL` | `http://localhost:8000` | Next.js server rewrite target for `/api/trpc/*` |
 | `LANGFUSE_*` | off | Optional Langfuse tracing keys, host and environment |
-| `SPORTMONKS_*`, `CRICLIVE_*`, `CRICSHEET_*` | off | Optional external data imports |
+| `SPORTMONKS_*`, `CRICSHEET_*` | off | Optional external data imports |
 | `VAPID_*` | none | Web Push keys and subject |
 
 ## Testing and CI
