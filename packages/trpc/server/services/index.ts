@@ -9,14 +9,12 @@ import {
   MatchService,
   SportMonksService,
   CricsheetService,
-  CricLiveService,
   StatsService,
 } from "@repo/services";
 
 export const matchService = new MatchService();
 export const sportMonksService = new SportMonksService();
 export const cricsheetService = new CricsheetService();
-export const cricLiveService = new CricLiveService();
 export const statsService = new StatsService();
 export const ballService = new BallService();
 export const demoService = new DemoService();

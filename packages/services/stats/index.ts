@@ -1,6 +1,5 @@
 import defaultDb, {
   and,
-  apiQuotaUsage,
   desc,
   eq,
   ilike,
@@ -11,7 +10,6 @@ import defaultDb, {
   sql,
   syncJobs,
 } from "@repo/database";
-import { CRICLIVE_PROVIDER } from "../criclive/client";
 
 export type StatsFormatFilter = "all" | "test" | "odi" | "t20i" | "t20";
 export type StatsSortBy = "runs" | "wickets" | "strikeRate" | "battingAverage" | "economy";
@@ -128,31 +126,11 @@ export class StatsService {
   }
 
   async getSyncStatus() {
-    const jobs = await this.db.select().from(syncJobs).orderBy(syncJobs.id);
-    const quotaDate = new Date().toISOString().slice(0, 10);
-    const [quota] = await this.db
+    const jobs = await this.db
       .select()
-      .from(apiQuotaUsage)
-      .where(
-        and(eq(apiQuotaUsage.provider, CRICLIVE_PROVIDER), eq(apiQuotaUsage.quotaDate, quotaDate)),
-      )
-      .limit(1);
-
-    const limit = quota?.dailyLimit ?? Number(process.env.CRICLIVE_DAILY_LIMIT || 100);
-    const used = quota?.callsUsed ?? 0;
-
-    return {
-      jobs,
-      cricliveQuota: {
-        provider: CRICLIVE_PROVIDER,
-        quotaDate,
-        used,
-        limit,
-        remaining: Math.max(0, limit - used),
-        lastCallAt: quota?.lastCallAt ?? null,
-        lastEndpoint: quota?.lastEndpoint ?? null,
-        lastStatus: quota?.lastStatus ?? null,
-      },
-    };
+      .from(syncJobs)
+      .where(eq(syncJobs.source, "cricsheet"))
+      .orderBy(syncJobs.id);
+    return { jobs };
   }
 }

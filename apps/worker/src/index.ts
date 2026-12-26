@@ -1,6 +1,5 @@
 import { startPush } from "./push";
 import { startSportMonks } from "./sportmonks";
-import { startCricLive } from "./criclive";
 import { startCricsheet } from "./cricsheet";
 import { startCommentary } from "./commentary";
 import db from "@repo/database";
@@ -15,7 +14,6 @@ const roles = [
   "publisher",
   "commentary",
   "sportmonks",
-  "criclive",
   "cricsheet",
   "push",
 ] as const;
@@ -27,15 +25,6 @@ for (const name of roles) {
   if (role !== "all" && role !== name) continue;
   if (name === "push") {
     if (role === "push" || process.env.VAPID_PRIVATE_KEY) stop.push(startPush());
-    continue;
-  }
-  if (name === "criclive") {
-    if (
-      role === "criclive" ||
-      (process.env.CRICLIVE_ENABLED === "true" && process.env.CRICLIVE_API_KEY?.trim())
-    ) {
-      stop.push(startCricLive());
-    }
     continue;
   }
   if (name === "cricsheet") {
