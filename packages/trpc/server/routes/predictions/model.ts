@@ -49,6 +49,7 @@ export const achievementOutputSchema = z.object({
 });
 
 export const performanceOutputSchema = z.object({
+  hasPredicted: z.boolean(),
   rank: z.number().int().nullable(),
   totalPoints: z.number().int(),
   predictionsCount: z.number().int(),
