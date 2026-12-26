@@ -1,3 +1,4 @@
+import { LiveBoard } from "./live-board";
 import Link from "next/link";
 import { Stadium } from "./stadium";
 import { ArrowRight, Trophy } from "lucide-react";
@@ -103,6 +104,15 @@ export function MatchHero({
     }));
 
   const info = data.matchInfo;
+  if (!href && live && current)
+    return (
+      <LiveBoard
+        board={scoreboard}
+        data={data}
+        banner={banner}
+        event={lastBall?.isWicket ? "Wicket" : lastBallCaption(lastBall)}
+      />
+    );
   const Heading = href ? "h2" : "h1";
   return (
     <section
@@ -292,9 +302,16 @@ export function MatchHero({
               </div>
 
               <p className="mt-3 text-center text-[11px] text-muted-foreground">
-                {href
-                  ? "Open the match centre for the full scorecard."
-                  : <a className="font-semibold text-primary underline underline-offset-4" href="#scorecard">View full scorecard</a>}
+                {href ? (
+                  "Open the match centre for the full scorecard."
+                ) : (
+                  <a
+                    className="font-semibold text-primary underline underline-offset-4"
+                    href="#scorecard"
+                  >
+                    View full scorecard
+                  </a>
+                )}
               </p>
             </>
           ) : (

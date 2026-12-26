@@ -70,109 +70,70 @@ export function CrowdPulseCard({ matchId }: { matchId: string }) {
           </span>
         )}
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">
-        The crowd&apos;s mood from fan reactions and moderated chat.
-      </p>
 
       {isLoading ? (
-        <div className="mt-4 grid gap-2" role="status" aria-label="Loading crowd pulse">
-          {[0, 1, 2, 3].map((row) => (
-            <div className="h-8 animate-pulse rounded-lg bg-muted" key={row} />
-          ))}
-        </div>
+        <div
+          role="status"
+          aria-label="Loading reactions"
+          className="mt-3 h-10 animate-pulse rounded bg-muted"
+        />
       ) : isError || !pulse ? (
-        <p
-          className="mt-3 rounded-xl border border-destructive/20 bg-destructive/5 px-3.5 py-3 text-xs text-destructive"
-          role="alert"
-        >
-          Could not load the crowd mood.{" "}
-          <button className="font-semibold underline" onClick={() => void refetch()} type="button">
-            Try again
-          </button>
-        </p>
+        <button type="button" onClick={() => void refetch()} className="min-h-11 text-xs underline">
+          Retry loading reactions
+        </button>
       ) : (
         <>
-          <div className="mt-4 space-y-2.5">
-            {pulse.moods.map((item) => {
-              const meta = MOOD_META[item.mood];
+          <div aria-hidden className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-muted">
+            {pulse.moods.map((item) => (
+              <span
+                key={item.mood}
+                className={MOOD_META[item.mood].bar}
+                style={{ flexGrow: item.count }}
+              />
+            ))}
+          </div>
+          <div className="mt-2 grid grid-cols-4 gap-1.5">
+            {pulse.moods.map(({ mood, percent, count }) => {
+              const { label, Icon, active } = MOOD_META[mood];
               return (
-                <div className="grid grid-cols-[6.5rem_minmax(0,1fr)_2.5rem] items-center gap-2" key={item.mood}>
-                  <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                    <meta.Icon
-                      aria-hidden="true"
-                      className={cn("size-3.5 shrink-0", meta.active.split(" ").find((item) => item.startsWith("text-")) ?? "")}
-                    />
-                    {meta.label}
-                  </span>
-                  <div
-                    aria-label={`${meta.label}: ${item.percent}% (${item.count})`}
-                    className="h-2 overflow-hidden rounded-full bg-muted"
-                    role="img"
-                  >
-                    <div
-                      className={cn("h-full rounded-full transition-[width]", meta.bar)}
-                      style={{ width: `${item.percent}%` }}
-                    />
-                  </div>
-                  <span className="text-right text-xs font-semibold tabular-nums text-muted-foreground">
-                    {item.percent}%
-                  </span>
-                </div>
+                <button
+                  key={mood}
+                  type="button"
+                  title={label + " (" + count + ")"}
+                  aria-label={label + " " + percent + "%"}
+                  aria-pressed={selected === mood}
+                  disabled={!session.data || isPending}
+                  onClick={() => react(mood)}
+                  className={cn(
+                    "flex min-h-11 items-center justify-center gap-1 rounded-lg border text-xs tabular-nums enabled:hover:bg-muted",
+                    selected === mood ? active : "border-transparent bg-muted/50",
+                  )}
+                >
+                  <Icon
+                    aria-hidden
+                    className={cn(
+                      "size-4",
+                      active.split(" ").find((token) => token.startsWith("text-")),
+                    )}
+                  />
+                  {percent}%
+                </button>
               );
             })}
           </div>
-
-          <div className="mt-4 border-t pt-3">
-            <p className="text-[11px] text-muted-foreground">
-              Based on {pulse.reactionTotal} recent reaction{pulse.reactionTotal === 1 ? "" : "s"}{" "}
-              and {pulse.messageTotal} chat message{pulse.messageTotal === 1 ? "" : "s"}.
+          {!session.data && !session.isPending && (
+            <Link
+              className="mt-2 inline-block text-xs underline"
+              href={"/login?redirect=" + encodeURIComponent("/matches/" + matchId)}
+            >
+              Sign in to react
+            </Link>
+          )}
+          {error && (
+            <p role="alert" className="text-xs text-destructive">
+              {error.message}
             </p>
-            {session.data ? (
-              <div
-                aria-label="Share your mood"
-                className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4"
-                role="group"
-              >
-                {pulse.moods.map(({ mood }) => {
-                  const meta = MOOD_META[mood];
-                  const active = selected === mood;
-                  return (
-                    <button
-                      aria-pressed={active}
-                      className={cn(
-                        "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-wait disabled:opacity-60",
-                        active
-                          ? meta.active
-                          : "border-input bg-background text-muted-foreground hover:bg-muted/50 hover:text-foreground",
-                      )}
-                      disabled={isPending}
-                      key={mood}
-                      onClick={() => react(mood)}
-                      type="button"
-                    >
-                      <meta.Icon aria-hidden="true" className="size-3.5 shrink-0" />
-                      {meta.label}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="mt-2.5 text-xs text-muted-foreground">
-                <Link
-                  className="font-semibold text-foreground underline underline-offset-4"
-                  href={"/login?redirect=" + encodeURIComponent("/matches/" + matchId)}
-                >
-                  Sign in
-                </Link>{" "}
-                to share your mood.
-              </p>
-            )}
-            {error && (
-              <p className="mt-2 text-xs font-medium text-destructive" role="alert">
-                {error.message}
-              </p>
-            )}
-          </div>
+          )}
         </>
       )}
     </section>

@@ -42,7 +42,9 @@ function readStoredLanguage(): CommentaryLanguage | null {
 }
 
 function getClientSnapshot(): CommentaryLanguage {
-  return memoryLanguage ?? readStoredLanguage() ?? detectCommentaryLanguage(window.navigator.language);
+  return (
+    memoryLanguage ?? readStoredLanguage() ?? detectCommentaryLanguage(window.navigator.language)
+  );
 }
 
 function subscribeToLanguage(listener: () => void): () => void {
@@ -84,10 +86,7 @@ export function CommentaryLanguageProvider({ children }: { children: ReactNode }
     listeners.forEach((listener) => listener());
   }, []);
 
-  const value = useMemo(
-    () => ({ language, setLanguage }),
-    [language, setLanguage],
-  );
+  const value = useMemo(() => ({ language, setLanguage }), [language, setLanguage]);
 
   return (
     <CommentaryLanguageContext.Provider value={value}>
@@ -124,14 +123,14 @@ export function CommentaryLanguageSelect({ className }: { className?: string }) 
       >
         <SelectTrigger
           aria-label={`Commentary language: ${current.label}`}
-          className="relative h-11 w-[6.5rem] rounded-xl border border-input bg-background pl-7 pr-6 text-xs font-medium text-foreground shadow-xs transition-colors hover:bg-muted/60 data-[size=default]:h-11 sm:h-9 sm:w-[7.75rem] sm:pl-8 sm:text-sm sm:data-[size=default]:h-9"
+          className="relative h-11 w-11 max-sm:px-0 max-sm:[&>svg:last-child]:hidden rounded-xl border border-input bg-background pl-7 pr-6 text-xs font-medium text-foreground shadow-xs transition-colors hover:bg-muted/60 data-[size=default]:h-11 sm:h-9 sm:w-[7.75rem] sm:pl-8 sm:text-sm sm:data-[size=default]:h-9"
           title={`Commentary language: ${current.label} (${current.nativeLabel})`}
         >
           <Languages
             aria-hidden="true"
             className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground"
           />
-          <SelectValue />
+          <SelectValue className="max-sm:sr-only" />
         </SelectTrigger>
         <SelectContent align="end">
           {COMMENTARY_LANGUAGES.map((item) => (
