@@ -22,14 +22,14 @@ function OverSlot({ slot }: { slot: ReturnType<typeof buildOverSlots>[number] })
     return (
       <li
         aria-label={slot.spoken}
-        className="grid size-7 shrink-0 place-items-center rounded-full border border-dashed border-border/80"
+        className="grid size-6 shrink-0 place-items-center rounded-full border border-dashed border-border/80"
       />
     );
   }
   return (
     <li
       aria-label={slot.spoken}
-      className={`grid size-7 shrink-0 place-items-center rounded-full border text-[11px] font-bold tabular-nums motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-200 ${slotTone[slot.tone]}`}
+      className={`grid size-6 shrink-0 place-items-center rounded-full border text-[10px] font-bold tabular-nums motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-200 ${slotTone[slot.tone]}`}
     >
       {slot.label}
     </li>
@@ -39,7 +39,7 @@ function OverSlot({ slot }: { slot: ReturnType<typeof buildOverSlots>[number] })
 export function OverSlots({ over, ariaLabel }: { over: OverGroup | null; ariaLabel: string }) {
   const slots = useMemo(() => buildOverSlots(over), [over]);
   return (
-    <ul aria-label={ariaLabel} className="flex items-center gap-1.5">
+    <ul aria-label={ariaLabel} className="flex items-center gap-1">
       {slots.map((slot) => (
         <Fragment key={slot.key}>
           <OverSlot slot={slot} />
@@ -117,7 +117,7 @@ export function OverCarousel({ overs }: { overs: OverGroup[] }) {
       <div className="relative">
         <div
           aria-label="Over-by-over ball strip"
-          className="flex items-center divide-x divide-border/70 overflow-x-auto overscroll-x-contain scroll-smooth pb-1.5 [-ms-overflow-style:none] [scrollbar-width:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&::-webkit-scrollbar]:hidden"
+          className="flex items-center divide-x divide-border/70 overflow-x-auto overscroll-x-contain scroll-smooth pb-1 [-ms-overflow-style:none] [scrollbar-width:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&::-webkit-scrollbar]:hidden"
           onKeyDown={handleKeyDown}
           onScroll={handleScroll}
           ref={scrollRef}
@@ -126,7 +126,7 @@ export function OverCarousel({ overs }: { overs: OverGroup[] }) {
         >
           {overs.map((over) => (
             <div
-              className="flex shrink-0 items-center gap-2 px-3 first:pl-0 last:pr-0"
+              className="flex shrink-0 items-center gap-1.5 px-2.5 first:pl-0 last:pr-0"
               key={over.number}
             >
               <span
@@ -153,7 +153,7 @@ export function OverCarousel({ overs }: { overs: OverGroup[] }) {
       </div>
 
       {scrollState.overflow && (
-        <div aria-hidden="true" className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-muted/80">
+        <div aria-hidden="true" className="mt-1 h-1 w-full overflow-hidden rounded-full bg-muted/80">
           <div
             className="h-full rounded-full bg-muted-foreground/35 transition-[margin-left,width] duration-150"
             style={{

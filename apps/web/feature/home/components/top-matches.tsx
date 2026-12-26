@@ -11,6 +11,7 @@ import { useMatchStream, useScoreboard } from "~/hooks/api/matches";
 import { useSeries } from "~/hooks/api/stats";
 import type { MatchSummary } from "~/feature/match-centre/lib/types";
 import { teamCode, getMatchResult } from "~/feature/match-centre/lib/scorecard";
+import { matchFormatLabel } from "~/feature/match-centre/lib/format";
 
 // The demo has no imported fixture, so use the same Sportmonks team identities.
 const demoTeams = {
@@ -109,7 +110,7 @@ function MatchCard({ match }: { match: MatchSummary }) {
         className="flex h-full flex-col rounded-2xl border border-border/60 bg-card p-4 shadow-xs transition-[border-color,box-shadow] hover:border-primary/50 hover:shadow-sm focus-visible:-outline-offset-2 sm:p-5"
       >
         <p className="truncate text-xs text-muted-foreground">
-          {match.oversPerInnings} overs · {match.venue || match.title}
+          {matchFormatLabel(match.oversPerInnings)} · {match.venue || match.title}
         </p>
         <div className="mt-3 grid grid-cols-[minmax(0,1fr)_30%] items-center gap-2">
           <div className="space-y-3">

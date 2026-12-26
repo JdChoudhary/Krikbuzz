@@ -51,7 +51,7 @@ export function BattersBowling({
     <section
       aria-label="Batters and bowler"
       className={cn(
-        "rounded-xl border p-3 sm:p-3.5",
+        "rounded-xl border p-2.5 sm:p-3",
         dark ? "border-white/10 bg-white/[0.03]" : "border-border bg-background/70",
         className,
       )}
@@ -59,7 +59,7 @@ export function BattersBowling({
       {batters.length > 0 && (
         <>
           <h3 className={labelClass}>Batters</h3>
-          <ul className="mt-2 flex flex-col gap-1.5">
+          <ul className="mt-1 flex flex-col gap-1">
             {batters.map((batter) => (
               <li className="flex items-center gap-2" key={batter.name}>
                 <span
@@ -89,7 +89,7 @@ export function BattersBowling({
       {partnership && (
         <p
           className={cn(
-            "mt-2 border-t pt-2 text-xs",
+            "mt-1.5 border-t pt-1.5 text-xs",
             dark ? "border-white/10 text-zinc-400" : "border-border/70 text-muted-foreground",
           )}
         >
@@ -107,13 +107,13 @@ export function BattersBowling({
         <div
           className={cn(
             "border-t",
-            batters.length > 0 ? "mt-2.5 pt-2.5" : "",
+            batters.length > 0 ? "mt-1.5 pt-1.5" : "",
             dark ? "border-white/10" : "border-border/70",
             batters.length === 0 && "mt-0 border-t-0 pt-0",
           )}
         >
           <h3 className={labelClass}>Bowling</h3>
-          <div className="mt-1.5 flex items-center gap-2">
+          <div className="mt-1 flex items-center gap-2">
             <span
               aria-hidden="true"
               className={cn(

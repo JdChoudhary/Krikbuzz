@@ -5,6 +5,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { formatDisplayName } from "@/lib/format-name";
 
 import {
   Ban,
@@ -83,9 +84,10 @@ export function UserCard({
 }) {
   const isAdminUser = roleIncludes(user.role, "admin");
   const banned = Boolean(user.banned);
+  const displayName = formatDisplayName(user.name);
 
   const initial =
-    user.name
+    displayName
       .trim()
       .split(/\s+/)
       .slice(0, 2)
@@ -119,7 +121,7 @@ export function UserCard({
           </span>
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold">
-              {user.name}
+              {displayName}
               {isSelf && (
                 <span className="ml-1 text-xs font-normal text-muted-foreground">(you)</span>
               )}

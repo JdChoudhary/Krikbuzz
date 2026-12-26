@@ -1,5 +1,6 @@
 import { Crown, Trophy } from "lucide-react";
 
+import { formatDisplayName } from "@/lib/format-name";
 import type { LeaderboardRow } from "../lib/types";
 
 function rankTone(rank: number): string {
@@ -73,7 +74,7 @@ export function LeaderboardPanel({
               </span>
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold leading-tight text-foreground">
-                  {row.name}
+                  {formatDisplayName(row.name)}
                 </p>
                 <p className="mt-0.5 truncate text-[11px] text-muted-foreground tabular-nums">
                   {row.correctPredictions} exact · {row.predictionsCount} predicted

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
+import { formatDisplayName } from "@/lib/format-name";
 import {
   ArrowUpRight,
   CalendarDays,
@@ -90,6 +91,7 @@ export function AdminHeader({
   onSignOut: () => void;
 }) {
   const active = useActiveSection();
+  const displayName = formatDisplayName(adminName);
 
   return (
     <>
@@ -150,10 +152,10 @@ export function AdminHeader({
               aria-hidden="true"
               className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-bold text-primary"
             >
-              {adminName.slice(0, 1).toUpperCase()}
+              {displayName.slice(0, 1).toUpperCase()}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold">{adminName}</span>
+              <span className="block truncate text-sm font-semibold">{displayName}</span>
               <span className="block text-[11px] text-muted-foreground">Administrator</span>
             </span>
             <SignOutButton onSignOut={onSignOut} />

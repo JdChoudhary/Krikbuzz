@@ -42,6 +42,13 @@ export function nextOverNumber(legalBalls: number, ballsInCurrentOver: number): 
     : Math.floor(legalBalls / 6);
 }
 
+/** Short format label for an innings length, for example "T20" instead of "20 overs". */
+export function matchFormatLabel(oversPerInnings: number | null | undefined): string {
+  if (!oversPerInnings) return "";
+  if (oversPerInnings === 20) return "T20";
+  return `${oversPerInnings} overs`;
+}
+
 export function formatTime(value: string | Date): string {
   const date = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return "";

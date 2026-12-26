@@ -9,6 +9,7 @@ import { useHealth } from "~/hooks/api/health";
 import { useMatches, useScoreboard } from "~/hooks/api/matches";
 import { useSeries } from "~/hooks/api/stats";
 import { getMatchResult, teamCode } from "~/feature/match-centre/lib/scorecard";
+import { matchFormatLabel } from "~/feature/match-centre/lib/format";
 import type { MatchSummary } from "~/feature/match-centre/lib/types";
 
 const DEMO_TEAMS = {
@@ -79,7 +80,7 @@ function ScheduleRow({
     : "TBD";
 
   const subtitle = [
-    seriesName || (match.oversPerInnings ? `${match.oversPerInnings} overs` : null),
+    seriesName || matchFormatLabel(match.oversPerInnings) || null,
     match.venue,
   ]
     .filter(Boolean)

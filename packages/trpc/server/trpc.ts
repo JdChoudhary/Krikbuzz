@@ -3,11 +3,12 @@ import { OpenApiMeta } from "trpc-to-openapi";
 import { auth, isAPIError } from "@repo/auth";
 
 import { createContext } from "./context";
+import { formatError } from "./utils/errors";
 
 export const tRPCContext = initTRPC
   .meta<OpenApiMeta>()
   .context<typeof createContext>()
-  .create({});
+  .create({ errorFormatter: formatError });
 
 export const router = tRPCContext.router;
 

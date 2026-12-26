@@ -27,6 +27,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { formatDisplayName } from "@/lib/format-name";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
@@ -86,8 +87,9 @@ function NameForm({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [saving, setSaving] = useState(false);
-  const name = nameDraft ?? user.name;
-  const dirty = name.trim() !== user.name;
+  const baseName = formatDisplayName(user.name);
+  const name = nameDraft ?? baseName;
+  const dirty = name.trim() !== baseName;
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -251,7 +253,7 @@ function LeaderboardPrivacy({ user }: { user: ProfileUser }) {
         <p className="text-xs text-muted-foreground">
           Leaderboard preview:{" "}
           <span className="font-semibold text-foreground">
-            {hidden ? "Hidden fan" : user.name}
+            {hidden ? "Hidden fan" : formatDisplayName(user.name)}
           </span>
         </p>
         <Link
@@ -365,7 +367,7 @@ export function ProfileContent({
               </span>
               <span className="min-w-0">
                 <span className="block break-words text-xl font-semibold tracking-tight">
-                  {user.name}
+                  {formatDisplayName(user.name)}
                 </span>
                 <span className="mt-0.5 block break-all text-sm font-normal text-muted-foreground">
                   {user.email}

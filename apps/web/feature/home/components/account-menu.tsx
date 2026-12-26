@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { formatDisplayName } from "@/lib/format-name";
 import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
@@ -59,6 +60,7 @@ export function AccountMenu() {
     );
   }
 
+  const displayName = formatDisplayName(user.name);
   const isAdmin = String(user.role ?? "")
     .split(",")
     .map((role) => role.trim())
@@ -80,7 +82,7 @@ export function AccountMenu() {
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger
-        aria-label={`Account menu for ${user.name}`}
+        aria-label={`Account menu for ${displayName}`}
         className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card py-1 pl-1 pr-2 text-sm font-medium text-foreground shadow-xs transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/15 sm:min-h-10"
       >
         <span
@@ -89,7 +91,7 @@ export function AccountMenu() {
         >
           {initials(user.name)}
         </span>
-        <span className="hidden max-w-24 truncate sm:inline">{user.name.split(" ")[0]}</span>
+        <span className="hidden max-w-24 truncate sm:inline">{displayName.split(" ")[0]}</span>
         <ChevronDown
           aria-hidden="true"
           className={cn(
@@ -108,7 +110,7 @@ export function AccountMenu() {
             <UserRound className="size-4" />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-foreground">{user.name}</p>
+            <p className="truncate text-sm font-semibold text-foreground">{displayName}</p>
             <p className="truncate text-[11px] text-muted-foreground">{user.email}</p>
           </div>
         </div>
