@@ -759,7 +759,40 @@ test("HTTP replay, scoreboard and bearer permissions for simulation", async (t) 
   assert.equal(((await nativeLogin.json()) as { user: { id: string } }).user.id, fan.user.id);
   assert.equal((await simulate(fan.token)).status, 403);
   assert.deepEqual(await (await fetch(match + "/balls?since=0")).json(), { balls: [] });
+  const docsPaths = ["/docs", "/openapi.json", "/api/auth/reference", "/api/auth/open-api/generate-schema"];
+  const bearer = { Authorization: "Bearer " + fan.token };
+  await t.test("API documentation rejects anonymous users and fans on every route", async () => {
+    for (const path of docsPaths) {
+      const anonymous = await fetch(origin + path);
+      assert.equal(anonymous.status, 401, path);
+      assert.match(anonymous.headers.get("cache-control") ?? "", /no-store/);
+      assert.equal((await fetch(origin + path, { headers: bearer })).status, 403, path);
+    }
+  });
   await db.update(user).set({ role: "admin" }).where(eq(user.id, fan.user.id));
+  await t.test("admins see merged Krikbuzz and Better Auth documentation", async () => {
+    const cookie = nativeLogin.headers.getSetCookie().map(item => item.split(";")[0]).join("; ");
+    assert.ok(cookie);
+    for (const path of docsPaths) {
+      const response = await fetch(origin + path, {headers: path.startsWith("/api/") ? {cookie} : bearer});
+      assert.equal(response.status, 200, path);
+      assert.match(response.headers.get("cache-control") ?? "", /no-store/);
+      if (path.endsWith("reference") || path === "/docs") {
+        assert.match(await response.text(), /Krikbuzz OpenAPI/);
+        continue;
+      }
+      const schema = await response.json();
+      assert.ok(schema.paths["/health"].get);
+      assert.ok(schema.paths["/auth/login"].post.responses["200"]);
+      assert.ok(schema.paths["/auth/signup"].post.responses["201"]);
+      assert.ok(schema.paths["/auth/sign-in/email"].post);
+      assert.ok(schema.paths["/auth/admin/list-users"].get);
+      assert.ok(schema.components.schemas.User);
+      assert.ok(schema.components.securitySchemes.bearerAuth);
+      assert.equal(schema.paths["/auth/open-api/generate-schema"], undefined);
+    }
+    assert.equal((await fetch(origin+"/openapi.json")).status,401);
+  });
   const simulateViaTrpc = (matchId: string) =>
     fetch(origin + "/trpc/matches.simulate", {
       method: "POST",
