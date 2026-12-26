@@ -1,10 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowRight, Target } from "lucide-react";
 import { useState } from "react";
 import { authClient } from "~/feature/auth/lib/auth-client";
-import { useLeaderboard, usePredictionWindow, useSubmitPrediction } from "~/hooks/api/predictions";
+import {
+  useLeaderboard,
+  usePredictionWindow,
+  useSubmitPrediction,
+} from "~/hooks/api/predictions";
 import { LeaderboardPanel } from "./components/leaderboard-panel";
+import { FanPerformanceCard } from "./components/fan-performance-card";
 import { PredictionPanel } from "./components/prediction-panel";
 import type { PredictionBucket } from "./lib/types";
 
@@ -16,6 +22,7 @@ function Pick({ matchId, target }: { matchId: string; target: Target }) {
   const { innings, over, cycleStart, saved } = target;
   return (
     <PredictionPanel
+      context={`${target.title} · Innings ${target.innings}`}
       nextOver={over}
       hasEligibleOver={over < target.limit}
       matchStatus={target.status}
@@ -47,18 +54,36 @@ function Pick({ matchId, target }: { matchId: string; target: Target }) {
 
 function FanPicks({ matchId }: { matchId: string }) {
   const { data, error } = usePredictionWindow(matchId);
-  if (error) return <p role="alert">{error.message}</p>;
-  if (!data) return <p role="status">Loading next over…</p>;
-  return (
-    <div className="space-y-3">
-      <p className="text-sm font-medium">
-        {data.title} · Innings {data.innings}
+  if (error)
+    return (
+      <p
+        className="rounded-xl border border-destructive/20 bg-destructive/5 px-3.5 py-3 text-xs text-destructive"
+        role="alert"
+      >
+        {error.message}
       </p>
+    );
+  if (!data)
+    return (
+      <div
+        aria-label="Loading prediction window"
+        className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5"
+        role="status"
+      >
+        <span className="sr-only">Loading next over…</span>
+        <div className="h-4 w-36 animate-pulse rounded bg-muted" />
+        <div className="mt-3 h-11 w-full animate-pulse rounded-xl bg-muted" />
+        <div className="mt-2 h-11 w-full animate-pulse rounded-xl bg-muted" />
+      </div>
+    );
+  return (
+    <div className="space-y-4 sm:space-y-6">
       <Pick
         key={[matchId, data.cycleStart, data.inningsId, data.innings, data.over].join(":")}
         matchId={matchId}
         target={data}
       />
+      <FanPerformanceCard matchId={matchId} />
     </div>
   );
 }
@@ -67,22 +92,38 @@ export function PredictionSection({ matchId }: { matchId: string }) {
   const { data: session, isPending } = authClient.useSession();
   const redirect = "/matches/" + encodeURIComponent(matchId) + "/predictions";
   return (
-    <div id="predictions">
-      {" "}
+    <div className="scroll-mt-32" id="predictions">
       {isPending ? (
-        <p role="status">Checking sign-in…</p>
+        <div
+          aria-label="Checking sign-in"
+          className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5"
+          role="status"
+        >
+          <span className="sr-only">Checking sign-in…</span>
+          <div className="h-4 w-32 animate-pulse rounded bg-muted" />
+          <div className="mt-3 h-11 w-full animate-pulse rounded-xl bg-muted" />
+        </div>
       ) : session ? (
         <FanPicks key={session.user.id} matchId={matchId} />
       ) : (
-        <p className="rounded-2xl border bg-card p-5 text-sm">
+        <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+          <h2 className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+              <Target aria-hidden="true" className="size-4" />
+            </span>
+            Predict next over
+          </h2>
+          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+            Call the runs for the next over. Exact calls earn 10 points; nearby calls earn 3.
+          </p>
           <Link
-            className="font-semibold underline underline-offset-4"
+            className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             href={"/login?redirect=" + encodeURIComponent(redirect)}
           >
-            Sign in
-          </Link>{" "}
-          to predict the next over and earn points.
-        </p>
+            Sign in to predict
+            <ArrowRight aria-hidden="true" className="size-4" />
+          </Link>
+        </section>
       )}
     </div>
   );

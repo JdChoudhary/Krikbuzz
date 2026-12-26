@@ -3,9 +3,16 @@
 import { ChevronDown, LogOut, Shield, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { cn } from "@/lib/utils";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { authClient } from "~/feature/auth/lib/auth-client";
 
 function initials(name: string): string {
@@ -21,45 +28,6 @@ export function AccountMenu() {
   const session = authClient.useSession();
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const first = menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]');
-    first?.focus();
-  }, [open]);
-
-  const closeMenu = (returnFocus: boolean) => {
-    setOpen(false);
-    if (returnFocus) triggerRef.current?.focus();
-  };
-
-  const handleMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    const menu = menuRef.current;
-    if (!menu) return;
-    const items = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]'));
-    const currentIndex = items.indexOf(document.activeElement as HTMLElement);
-
-    if (event.key === "Escape") {
-      event.preventDefault();
-      closeMenu(true);
-      return;
-    }
-    if (event.key === "Tab") {
-      closeMenu(false);
-      return;
-    }
-    if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
-      event.preventDefault();
-      let nextIndex = currentIndex;
-      if (event.key === "ArrowDown") nextIndex = (currentIndex + 1) % items.length;
-      if (event.key === "ArrowUp") nextIndex = (currentIndex - 1 + items.length) % items.length;
-      if (event.key === "Home") nextIndex = 0;
-      if (event.key === "End") nextIndex = items.length - 1;
-      items[nextIndex]?.focus();
-    }
-  };
 
   if (session.isPending) {
     return (
@@ -110,23 +78,10 @@ export function AccountMenu() {
   };
 
   return (
-    <div className="relative">
-      <button
-        aria-controls="account-menu"
-        aria-expanded={open}
-        aria-haspopup="menu"
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger
         aria-label={`Account menu for ${user.name}`}
-        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-card py-1 pl-1 pr-2 text-sm font-medium text-foreground shadow-xs transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/15 sm:min-h-10"
-        id="account-menu-trigger"
-        onClick={() => (open ? closeMenu(false) : setOpen(true))}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowDown" && !open) {
-            event.preventDefault();
-            setOpen(true);
-          }
-        }}
-        ref={triggerRef}
-        type="button"
+        className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card py-1 pl-1 pr-2 text-sm font-medium text-foreground shadow-xs transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/15 sm:min-h-10"
       >
         <span
           aria-hidden="true"
@@ -142,75 +97,59 @@ export function AccountMenu() {
             open && "rotate-180",
           )}
         />
-      </button>
+      </DropdownMenuTrigger>
 
-      {open && (
-        <>
-          <button
+      <DropdownMenuContent align="end" className="w-60 rounded-2xl p-1.5" sideOffset={8}>
+        <div className="flex items-center gap-2.5 rounded-xl px-2.5 py-2">
+          <span
             aria-hidden="true"
-            className="fixed inset-0 z-10 cursor-default"
-            onClick={() => closeMenu(true)}
-            tabIndex={-1}
-            type="button"
-          />
-          <div
-            aria-labelledby="account-menu-trigger"
-            className="absolute right-0 top-full z-20 mt-2 w-60 rounded-2xl border bg-popover p-1.5 shadow-lg"
-            id="account-menu"
-            onKeyDown={handleMenuKeyDown}
-            ref={menuRef}
-            role="menu"
+            className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"
           >
-            <div className="flex items-center gap-2.5 rounded-xl px-2.5 py-2" role="presentation">
-              <span
-                aria-hidden="true"
-                className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"
-              >
-                <UserRound className="size-4" />
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-foreground">{user.name}</p>
-                <p className="truncate text-[11px] text-muted-foreground">{user.email}</p>
-              </div>
-            </div>
-
-            <div aria-hidden="true" className="my-1 h-px bg-border" />
-
-            <Link
-              className="flex items-center rounded-xl px-3 py-2 text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-              href="/matches/demo"
-              onClick={() => closeMenu(false)}
-              role="menuitem"
-            >
-              Match centre
-            </Link>
-            {isAdmin && (
-              <Link
-                className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-                href="/admin"
-                onClick={() => closeMenu(false)}
-                role="menuitem"
-              >
-                <Shield aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                Admin dashboard
-              </Link>
-            )}
-
-            <div aria-hidden="true" className="my-1 h-px bg-border" />
-
-            <button
-              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-60"
-              disabled={signingOut}
-              onClick={handleSignOut}
-              role="menuitem"
-              type="button"
-            >
-              <LogOut aria-hidden="true" className="size-3.5 text-muted-foreground" />
-              {signingOut ? "Signing out…" : "Sign out"}
-            </button>
+            <UserRound className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-foreground">{user.name}</p>
+            <p className="truncate text-[11px] text-muted-foreground">{user.email}</p>
           </div>
-        </>
-      )}
-    </div>
+        </div>
+
+        <DropdownMenuSeparator />
+
+        <DropdownMenuItem
+          className="min-h-11 cursor-pointer rounded-xl px-3 py-2"
+          render={<Link href="/profile" />}
+        >
+          <UserRound aria-hidden="true" className="size-3.5 text-muted-foreground" />
+          Your profile
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="min-h-11 cursor-pointer rounded-xl px-3 py-2"
+          render={<Link href="/matches/demo" />}
+        >
+          Match centre
+        </DropdownMenuItem>
+        {isAdmin && (
+          <DropdownMenuItem
+            className="min-h-11 cursor-pointer rounded-xl px-3 py-2"
+            render={<Link href="/admin" />}
+          >
+            <Shield aria-hidden="true" className="size-3.5 text-muted-foreground" />
+            Admin dashboard
+          </DropdownMenuItem>
+        )}
+
+        <DropdownMenuSeparator />
+
+        <DropdownMenuItem
+          className="min-h-11 cursor-pointer rounded-xl px-3 py-2"
+          disabled={signingOut}
+          onClick={handleSignOut}
+          render={<button type="button" />}
+        >
+          <LogOut aria-hidden="true" className="size-3.5 text-muted-foreground" />
+          {signingOut ? "Signing out…" : "Sign out"}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

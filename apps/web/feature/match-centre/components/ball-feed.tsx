@@ -215,6 +215,7 @@ export function BallFeed({
               : null;
             const showHeader = key !== previousKey;
             const tone = ballTone(entry.ball);
+            const call = entry.ball.commentary || commentaryText(entry.ball, language);
             return (
               <li className="flex flex-col gap-2" key={entry.ball.id}>
                 {showHeader && summary && <OverHeader summary={summary} />}
@@ -224,8 +225,8 @@ export function BallFeed({
                       <span className="w-7 shrink-0 text-right tabular-nums">
                         {entry.overLabel}
                       </span>
-                      <span className="truncate">
-                        {entry.title} · {entry.wicket.how}
+                      <span className="text-sm leading-relaxed text-foreground">
+                        {call}
                       </span>
                     </div>
                     <WicketRow entry={entry} />
@@ -244,9 +245,8 @@ export function BallFeed({
                       {entry.badge}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs text-foreground sm:text-sm">{entry.title}</p>
-                      <p className="mt-0.5 break-words text-[11px] leading-relaxed text-muted-foreground">
-                        {language === "en" && entry.ball.commentary ? entry.ball.commentary : commentaryText(entry.ball, language)}
+                      <p className="break-words text-sm leading-relaxed text-foreground">
+                        {call}
                       </p>
                     </div>
                   </div>

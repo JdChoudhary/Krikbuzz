@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
+    <meta name="robots" content="noindex" />
+    <title>Saved scorecards · Krikbuzz Live</title>
+    <style>
+      :root {
+        --background: oklch(1 0 0);
+        --foreground: oklch(0.145 0 0);
+        --card: oklch(1 0 0);
+        --primary: oklch(0.5 0.16 246);
+        --primary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.97 0 0);
+        --muted-foreground: oklch(0.556 0 0);
+        --border: oklch(0.922 0 0);
+        --input: oklch(0.922 0 0);
+        --ring: oklch(0.58 0.14 246);
+        --success: oklch(0.55 0.13 160);
+        --warning: oklch(0.78 0.14 80);
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --background: oklch(0.145 0 0);
+          --foreground: oklch(0.985 0 0);
+          --card: oklch(0.205 0 0);
+          --primary: oklch(0.72 0.14 240);
+          --primary-foreground: oklch(0.145 0 0);
+          --muted: oklch(0.269 0 0);
+          --muted-foreground: oklch(0.708 0 0);
+          --border: oklch(1 0 0 / 10%);
+          --input: oklch(1 0 0 / 15%);
+          --ring: oklch(0.68 0.12 246);
+          --success: oklch(0.75 0.14 160);
+          --warning: oklch(0.82 0.13 85);
+          color-scheme: dark;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        min-height: 100svh;
+        background: var(--background);
+        color: var(--foreground);
+        font:
+          15px/1.5 Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        opacity: 0.6;
+        background-image: radial-gradient(
+          circle at 1px 1px,
+          color-mix(in oklch, var(--foreground) 12%, transparent) 1px,
+          transparent 0
+        );
+        background-size: 24px 24px;
+        mask-image: radial-gradient(ellipse at top, black, transparent 70%);
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        border-bottom: 1px solid var(--border);
+        background: color-mix(in oklch, var(--background) 85%, transparent);
+        backdrop-filter: blur(12px);
+      }
+      nav,
+      main {
+        max-width: 768px;
+        margin: auto;
+        padding: 12px 16px;
+      }
+      nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 56px;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--foreground);
+        text-decoration: none;
+      }
+      .brand svg {
+        width: 32px;
+        height: 32px;
+        flex: none;
+        color: var(--primary);
+      }
+      .brand strong {
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+      }
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 10px;
+        border: 1px solid var(--border);
+        border-radius: 9999px;
+        background: var(--card);
+        color: var(--muted-foreground);
+        font-size: 11px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .status-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 9999px;
+        background: var(--muted-foreground);
+        opacity: 0.4;
+      }
+      .status-pill[data-online="true"] .status-dot {
+        background: oklch(0.65 0.18 150);
+        opacity: 1;
+      }
+      .banner {
+        max-width: 768px;
+        margin: 16px auto 0;
+        padding: 12px 16px;
+      }
+      .banner[hidden] {
+        display: none;
+      }
+      main {
+        padding-top: 20px;
+        padding-bottom: 48px;
+      }
+      nav,
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      h1 {
+        font-size: clamp(22px, 5vw, 30px);
+        line-height: 1.2;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+        margin: 14px 0 6px;
+      }
+      h2 {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 600;
+        letter-spacing: -0.015em;
+      }
+      p {
+        margin: 6px 0;
+        color: var(--muted-foreground);
+        font-size: 14px;
+      }
+      p a {
+        color: var(--foreground);
+        font-weight: 600;
+        text-underline-offset: 4px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 44px;
+        padding: 0 16px;
+        border-radius: 12px;
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+        transition:
+          opacity 150ms ease,
+          background-color 150ms ease,
+          border-color 150ms ease;
+      }
+      .btn-primary {
+        background: var(--primary);
+        color: var(--primary-foreground);
+        box-shadow: 0 1px 2px oklch(0 0 0 / 0.06);
+      }
+      .btn-primary:hover {
+        opacity: 0.9;
+      }
+      .btn-secondary {
+        border: 1px solid var(--input);
+        background: var(--background);
+        color: var(--foreground);
+        box-shadow: 0 1px 2px oklch(0 0 0 / 0.05);
+      }
+      .btn-secondary:hover {
+        background: color-mix(in oklch, var(--muted) 60%, transparent);
+      }
+      article,
+      .fixture,
+      .banner {
+        display: block;
+        padding: 16px;
+        margin: 14px 0;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        box-shadow: 0 1px 2px oklch(0 0 0 / 0.05);
+      }
+      .fixture {
+        text-decoration: none;
+        color: inherit;
+        transition: border-color 150ms ease;
+      }
+      .fixture:hover {
+        border-color: color-mix(in oklch, var(--primary) 40%, var(--border));
+      }
+      .fixture p {
+        font-weight: 400;
+      }
+      .banner {
+        border-color: color-mix(in oklch, var(--warning) 25%, transparent);
+        background: color-mix(in oklch, var(--warning) 10%, transparent);
+        color: color-mix(in oklch, var(--warning) 65%, var(--foreground));
+        font-size: 14px;
+      }
+      .score {
+        font-size: 24px;
+        color: var(--primary);
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+      }
+      table {
+        width: 100%;
+        font-size: 14px;
+        border-collapse: collapse;
+        font-variant-numeric: tabular-nums;
+      }
+      td,
+      th {
+        padding: 9px 3px;
+        border-bottom: 1px solid var(--border);
+        text-align: right;
+      }
+      th {
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--muted-foreground);
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+        width: 45%;
+        overflow-wrap: anywhere;
+      }
+      summary {
+        cursor: pointer;
+        padding: 13px 0;
+        font-weight: 600;
+        font-size: 14px;
+      }
+      details {
+        margin-top: 8px;
+        border-top: 1px solid var(--border);
+      }
+      .result {
+        font-weight: 600;
+        color: var(--success);
+      }
+      :focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        * {
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a class="brand" href="/" aria-label="Krikbuzz home">
+          <svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor">
+            <circle cx="16" cy="16" r="16" />
+            <path
+              d="M4 26Q20 24 26 4M6 28Q23 26 28 6"
+              fill="none"
+              style="stroke: var(--primary-foreground)"
+              stroke-width="1.4"
+              stroke-dasharray="2 1"
+            />
+          </svg>
+          <strong>Krikbuzz</strong>
+        </a>
+        <span class="status-pill" id="status-pill">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="status" role="status">Saved on this device</span>
+        </span>
+      </nav>
+    </header>
+    <div class="banner" id="offline-banner" role="status" hidden>
+      Offline. Scores will refresh when you reconnect.
+    </div>
+    <main id="view"><p>Loading saved scores…</p></main>
+    <script>
+      "use strict";
+      const view = document.getElementById("view");
+      const library = "/offline-scorecards.html";
+      const direct = location.pathname.startsWith("/matches/");
+      let selected = new URLSearchParams(location.search).get("match");
+      if (direct) {
+        try {
+          selected = decodeURIComponent(location.pathname.slice(9).replace(/\/$/, ""));
+        } catch {
+          selected = null;
+        }
+      }
+      function element(parent, tag, text, style) {
+        const node = document.createElement(tag);
+        if (text != null) node.textContent = String(text);
+        if (style) node.className = style;
+        parent.append(node);
+        return node;
+      }
+      function link(parent, label, url, style) {
+        const a = element(parent, "a", label, style);
+        a.href = url;
+        return a;
+      }
+      function connection() {
+        const online = navigator.onLine && location.pathname === library;
+        document.getElementById("status").textContent = online
+          ? "Saved on this device"
+          : "Offline · Saved scores";
+        document.getElementById("status-pill").dataset.online = String(navigator.onLine);
+        document.getElementById("offline-banner").hidden = online;
+      }
+      connection();
+      window.addEventListener("offline", connection);
+      window.addEventListener("online", () => {
+        if (location.pathname !== library) location.reload();
+        else connection();
+      });
+      function table(parent, title, headings, rows) {
+        if (!rows.length) return;
+        const group = element(parent, "details");
+        group.open = true;
+        element(group, "summary", title);
+        const table = element(group, "table");
+        table.setAttribute("aria-label", title);
+        const head = table.createTHead().insertRow();
+        for (const heading of headings) element(head, "th", heading).scope = "col";
+        const body = table.createTBody();
+        for (const values of rows) {
+          const row = body.insertRow();
+          for (const value of values) element(row, "td", value);
+        }
+      }
+      function timestamp(record) {
+        return "Saved " + new Date(record.savedAt).toLocaleString();
+      }
+      function render(records) {
+        view.replaceChildren();
+        const record = records.find((r) => r.matchId === selected);
+        if (!record) {
+          element(view, "h1", "Saved scorecards");
+          if (selected) element(view, "p", "This match has not been saved on this device.");
+          element(
+            view,
+            "p",
+            records.length
+              ? "Your last 12 matches with scores are saved automatically."
+              : "Open a match with a score while online to save it here.",
+          );
+          for (const item of records) {
+            const a = link(
+              view,
+              "",
+              library + "?match=" + encodeURIComponent(item.matchId),
+              "fixture",
+            );
+            element(a, "h2", item.board.title);
+            for (const i of item.innings)
+              element(
+                a,
+                "div",
+                i.battingTeam + "  " + i.totalRuns + "/" + i.totalWickets + " (" + i.overs + ")",
+              );
+            element(a, "p", timestamp(item));
+          }
+          link(view, "Return to home", "/", "btn btn-secondary");
+          return;
+        }
+        const actions = element(view, "div", null, "row");
+        link(actions, "‹ Saved scorecards", library, "btn btn-secondary");
+        link(
+          actions,
+          "Check latest score",
+          "/matches/" + encodeURIComponent(record.matchId) + "#scorecard",
+          "btn btn-primary",
+        );
+        element(view, "h1", record.board.title);
+        element(
+          view,
+          "p",
+          timestamp(record) +
+            " · " +
+            (record.board.status === "completed" ? "Final score" : "Last known score"),
+        );
+        if (record.result) element(view, "p", record.result, "result");
+        for (const i of record.innings) {
+          const card = element(view, "article");
+          const row = element(card, "div", null, "row");
+          element(row, "h2", i.battingTeam);
+          element(row, "strong", i.totalRuns + "/" + i.totalWickets, "score");
+          const stats = [i.overs + " overs", "Run rate " + i.runRate.toFixed(2)];
+          if (
+            !record.board.providerInfo ||
+            record.board.providerInfo.extrasAvailable.includes(i.inningsNumber)
+          )
+            stats.push("Extras " + i.extras);
+          if (i.targetRuns != null) stats.push("Target " + i.targetRuns);
+          element(card, "p", stats.join(" · "));
+          table(
+            card,
+            "Batting",
+            ["Batter", "R", "B", "4s", "6s", "SR"],
+            i.batting.map((b) => [
+              b.name + (b.status === "dismissed" ? "" : " *"),
+              b.runs,
+              b.balls,
+              b.fours,
+              b.sixes,
+              b.strikeRate.toFixed(1),
+            ]),
+          );
+          table(
+            card,
+            "Bowling",
+            ["Bowler", "O", "M", "R", "W", "Econ"],
+            i.bowling.map((b) => [
+              b.name,
+              b.overs,
+              b.maidens,
+              b.runsConceded,
+              b.wickets,
+              b.economy.toFixed(2),
+            ]),
+          );
+          const deliveries = record.balls.filter((b) => b.inningsId === i.id);
+          if (deliveries.length) {
+            const history = element(card, "details");
+            element(history, "summary", "Ball by ball (" + deliveries.length + ")");
+            for (const b of deliveries.reverse()) {
+              const outcome = [
+                b.isWicket ? "Wicket" : "",
+                b.deliveryType === "legal" ? "" : b.deliveryType.replace("_", " "),
+                b.runs + " run" + (b.runs === 1 ? "" : "s"),
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              element(
+                history,
+                "p",
+                b.overNumber +
+                  "." +
+                  b.ballInOver +
+                  "  " +
+                  [b.bowler, b.striker].filter(Boolean).join(" to ") +
+                  " · " +
+                  outcome,
+              );
+            }
+          } else if (record.board.providerInfo) element(card, "p", "Innings totals only");
+        }
+        if (record.balls.length)
+          element(view, "p", "* Not out · Saved through delivery #" + record.board.currentSeq);
+      }
+      function unavailable() {
+        view.replaceChildren();
+        element(view, "h1", "Saved scores unavailable");
+        element(view, "p", "Allow site storage to save matches on this device.");
+        link(view, "Return to home", "/", "btn btn-secondary");
+      }
+      try {
+        const request = indexedDB.open("krikbuzz-scorecards", 1);
+        request.onupgradeneeded = () =>
+          request.result
+            .createObjectStore("matches", { keyPath: "matchId" })
+            .createIndex("savedAt", "savedAt");
+        request.onerror = unavailable;
+        request.onsuccess = () => {
+          const db = request.result;
+          const rows = db.transaction("matches").objectStore("matches").index("savedAt").getAll();
+          rows.onerror = unavailable;
+          rows.onsuccess = () => render(rows.result.reverse());
+          db.close();
+        };
+      } catch {
+        unavailable();
+      }
+    </script>
+  </body>
+</html>

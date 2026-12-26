@@ -1,12 +1,16 @@
+import { WicketAlerts } from "./wicket-alerts";
+import { PwaInstall } from "@/components/pwa-install";
 import { AccountMenu } from "~/feature/home/components/account-menu";
-import Link from "next/link";
+import { Brand } from "~/feature/home/components/brand";
 
 import { SoundToggle } from "./match-sounds";
 
 export function MatchHeader({
+  matchId,
   title,
   status,
 }: {
+  matchId: string;
   title: string;
   status?: "live" | "upcoming" | "completed";
 }) {
@@ -20,38 +24,11 @@ export function MatchHeader({
         : "Upcoming";
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-6 lg:px-8">
-        <Link
-          className="inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/15"
-          aria-label="Krikbuzz home"
-          href="/"
-        >
-          <span
-            aria-hidden="true"
-            className="grid size-8 place-items-center rounded-lg bg-foreground text-background"
-          >
-            <svg
-              aria-hidden="true"
-              className="size-4"
-              fill="none"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              viewBox="0 0 24 24"
-            >
-              <rect height="16" rx="2.5" width="12" x="3" y="4" />
-              <path d="M7 9h4M7 13h4M7 17h2" />
-              <path d="m16.5 11 2 2 3-4" />
-            </svg>
-          </span>
-          <span className="hidden text-base font-semibold tracking-tight text-foreground sm:inline">
-            Krikbuzz
-          </span>
-        </Link>
+      <div className="mx-auto grid max-w-6xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-4 py-2.5 sm:gap-3 sm:px-6 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-8">
+        <Brand className="max-sm:[&_span]:hidden" />
 
-        <p className="min-w-0 flex-1 truncate px-1 text-center text-sm font-semibold text-foreground sm:text-base">
-          {title}
+        <p className="min-w-0 truncate px-1 text-center text-sm font-semibold text-foreground sm:text-base lg:max-w-[10rem] xl:max-w-[14rem] 2xl:max-w-[22rem]">
+          {title.split(" — ")[0]}
         </p>
 
         <div className="flex shrink-0 items-center gap-2">
@@ -70,7 +47,9 @@ export function MatchHeader({
             )}
             {statusText}
           </span>
+          <WicketAlerts matchId={matchId} ended={status === "completed" && matchId !== "demo"} />
           <SoundToggle />
+          <PwaInstall className="hidden xl:inline-flex" />
           <div className="hidden sm:block">
             <AccountMenu />
           </div>

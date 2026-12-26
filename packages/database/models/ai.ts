@@ -27,6 +27,11 @@ export const ballCommentary = pgTable(
       .notNull()
       .references(() => matches.id, { onDelete: "cascade" }),
     content: text("content"),
+    /** Localized one-line commentary keyed by language code (en, hi, bn, kn, ta, te). */
+    translations: jsonb("translations")
+      .$type<Record<string, string>>()
+      .default(sql`'{}'::jsonb`)
+      .notNull(),
     status: aiArtifactStatusEnum("status").default("pending").notNull(),
     model: text("model"),
     error: text("error"),

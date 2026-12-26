@@ -1,4 +1,10 @@
+import { existsSync } from "node:fs";
 import { z } from "zod";
+
+// Fill missing development settings after a watch restart. Shell variables take precedence.
+if ((!process.env.NODE_ENV || process.env.NODE_ENV === "development") && existsSync(".env")) {
+  process.loadEnvFile?.(".env");
+}
 
 const envSchema = z.object({
   REALTIME_ORIGIN: z

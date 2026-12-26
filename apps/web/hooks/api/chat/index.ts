@@ -20,6 +20,7 @@ export function useFanChat(matchId: string) {
     trpc.chat.send.mutationOptions({
       onSuccess(message) {
         cache.setQueryData(options.queryKey, (rows) => append(rows, message));
+        void cache.invalidateQueries(trpc.crowd.pathFilter());
       },
     }),
   );

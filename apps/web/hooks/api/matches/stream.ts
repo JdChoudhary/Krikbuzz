@@ -45,6 +45,7 @@ export function useMatchStream(matchId: string, since: number | undefined, ready
         if (stopped) return;
         failures = 0;
         refresh(leaders);
+        if (matchId.startsWith("sm-")) refresh(board);
       };
       ws.onmessage = ({ data }) => {
         if (stopped) return;
@@ -57,6 +58,15 @@ export function useMatchStream(matchId: string, since: number | undefined, ready
         const result = eventSchema.safeParse(payload);
         if (!result.success || result.data.matchId !== matchId) return;
         const event = result.data;
+        if (
+          event.type === "score" &&
+          event.scoreboard.matchId === matchId &&
+          event.revision > (cache.getQueryData(board)?.revision ?? 0)
+        ) {
+          void cache.cancelQueries({ queryKey: board });
+          cache.setQueryData(board, event.scoreboard);
+          return;
+        }
         if (event.type !== "ball") return;
         if (event.cycleStart !== since) {
           refresh(board);

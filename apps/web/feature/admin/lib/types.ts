@@ -41,6 +41,7 @@ export interface SimulateResult {
   ballInOver?: number;
   deliveryType?: string;
   runs?: number;
+  extraRuns?: number;
   isWicket?: boolean;
   totalRuns?: number;
   totalWickets?: number;

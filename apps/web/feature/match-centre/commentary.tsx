@@ -3,6 +3,11 @@
 import { useState } from "react";
 import { useAskMatch, useCommentary } from "~/hooks/api/ai";
 import { AskPanel } from "./components/ask-panel";
+import {
+  CommentaryLanguageProvider,
+  CommentaryLanguageSelect,
+  useCommentaryLanguage,
+} from "./components/commentary-language";
 
 export function MatchQuestions({ matchId }: { matchId: string }) {
   const { askMatch, answer, isPending, error, reset } = useAskMatch();
@@ -29,15 +34,19 @@ export function MatchQuestions({ matchId }: { matchId: string }) {
   );
 }
 
-export function MatchCommentary({ matchId }: { matchId: string }) {
-  const feed = useCommentary(matchId);
+function MatchCommentaryContent({ matchId }: { matchId: string }) {
+  const { language } = useCommentaryLanguage();
+  const feed = useCommentary(matchId, language);
   return (
-    <main className="mx-auto max-w-2xl space-y-5 px-4 py-8">
-      <header>
-        <p className="break-words text-xs font-medium uppercase tracking-wider text-muted-foreground">
-          {matchId}
-        </p>
-        <h1 className="text-2xl font-bold tracking-tight">Match commentary</h1>
+    <main className="mx-auto max-w-2xl space-y-5 px-4 py-8" lang={language}>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="break-words text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            {matchId}
+          </p>
+          <h1 className="text-2xl font-bold tracking-tight">Match commentary</h1>
+        </div>
+        <CommentaryLanguageSelect />
       </header>
       <MatchQuestions matchId={matchId} />
       <section aria-labelledby="feed-title" className="rounded-2xl border bg-card p-4 shadow-sm">
@@ -73,5 +82,13 @@ export function MatchCommentary({ matchId }: { matchId: string }) {
         </ol>
       </section>
     </main>
+  );
+}
+
+export function MatchCommentary({ matchId }: { matchId: string }) {
+  return (
+    <CommentaryLanguageProvider>
+      <MatchCommentaryContent matchId={matchId} />
+    </CommentaryLanguageProvider>
   );
 }

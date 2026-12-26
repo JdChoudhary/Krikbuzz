@@ -5,6 +5,8 @@ export * from "./models/innings";
 export * from "./models/ball";
 export * from "./models/prediction";
 export * from "./models/chat";
+export * from "./models/crowd";
 export * from "./models/ai";
 export * from "./models/push";
 export * from "./models/outbox";
+export * from "./models/stats";

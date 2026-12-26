@@ -1,12 +1,14 @@
 import {
   index,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
+import { matches } from "./match";
 import { user } from "./auth";
 
 /** Web push subscriptions for wicket notifications (bonus). */
@@ -34,3 +36,20 @@ export const pushSubscriptions = pgTable(
 
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
 export type NewPushSubscription = typeof pushSubscriptions.$inferInsert;
+
+export const wicketFollows = pgTable(
+  "wicket_follows",
+  {
+    subscriptionId: uuid("subscription_id")
+      .notNull()
+      .references(() => pushSubscriptions.id, { onDelete: "cascade" }),
+    matchId: text("match_id")
+      .notNull()
+      .references(() => matches.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.matchId, t.subscriptionId] }),
+    index("wicket_follows_subscription_idx").on(t.subscriptionId),
+  ],
+);

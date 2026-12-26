@@ -73,17 +73,14 @@ export function SignupForm() {
         name: name.trim(),
         email: email.trim(),
         password,
-        callbackURL: absoluteUrl(
-          `/verify-email?verified=1&redirect=${encodeURIComponent(redirect)}`,
-        ),
+        callbackURL: absoluteUrl(redirect),
       });
       if (err) {
         setError(authErrorMessage(err, "Could not create your account. Try again."));
         return;
       }
-      const verifyParams = new URLSearchParams({ email: email.trim() });
-      if (redirect !== "/") verifyParams.set("redirect", redirect);
-      router.push(`/verify-email?${verifyParams.toString()}`);
+      router.replace(redirect);
+      router.refresh();
     } catch {
       setError(NETWORK_ERROR_MESSAGE);
     } finally {

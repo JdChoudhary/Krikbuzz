@@ -20,13 +20,13 @@ export function ProjectedScore({ scoreboard }: { scoreboard: Scoreboard }) {
   return (
     <section
       aria-labelledby="projected-score-heading"
-      className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5"
+      className="flex h-full flex-col rounded-2xl border bg-card p-4 shadow-sm sm:p-5"
     >
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <h2 className="text-sm font-semibold tracking-tight" id="projected-score-heading">
-          Projected Score
+          Projected score
         </h2>
-        <span className="text-[11px] text-muted-foreground">as per RR.</span>
+        <span className="text-xs text-muted-foreground">* Current run rate</span>
       </div>
 
       {hasRate ? (
@@ -56,11 +56,11 @@ export function ProjectedScore({ scoreboard }: { scoreboard: Scoreboard }) {
                 {milestones.map((over) => {
                   const done = current ? current.legalBalls >= over * 6 : false;
                   return (
-                    <tr
-                      className={done ? "text-muted-foreground" : "text-foreground"}
-                      key={over}
-                    >
-                      <th className="border-t border-border/50 px-2 py-2 text-left font-medium" scope="row">
+                    <tr className={done ? "text-muted-foreground" : "text-foreground"} key={over}>
+                      <th
+                        className="border-t border-border/50 px-2 py-2 text-left font-medium"
+                        scope="row"
+                      >
                         {over} Overs
                       </th>
                       {rates.map((rate, index) => (
@@ -80,8 +80,8 @@ export function ProjectedScore({ scoreboard }: { scoreboard: Scoreboard }) {
             </table>
           </div>
           <p className="mt-2 text-[10px] text-muted-foreground">
-            * current run rate ({baseRate.toFixed(2)}). Other columns use ±0.25 and +0.50 run
-            rate. Projection is a guide, not a promise.
+            * current run rate ({baseRate.toFixed(2)}). Other columns use ±0.25 and +0.50 run rate.
+            Projection is a guide, not a promise.
           </p>
         </>
       ) : (

@@ -1,4 +1,12 @@
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+import {
   Ban,
   ChevronDown,
   ChevronUp,
@@ -16,6 +24,10 @@ import { SessionsPanel } from "./sessions-panel";
 
 const secondaryActionClass =
   "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-input bg-background px-3 text-xs font-medium shadow-xs transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50";
+
+const BAN_DURATION_LABELS = Object.fromEntries(
+  BAN_DURATION_OPTIONS.map((option) => [option.value || "permanent", option.label]),
+);
 
 const dangerActionClass =
   "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-destructive/30 bg-background px-3 text-xs font-medium text-destructive shadow-xs transition-colors hover:bg-destructive/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50";
@@ -278,19 +290,28 @@ export function UserCard({
                 >
                   Duration
                 </label>
-                <select
-                  className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm shadow-xs focus-visible:border-foreground/30 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/15 disabled:opacity-50"
-                  disabled={busy}
-                  id={`ban-duration-${user.id}`}
-                  onChange={(event) => onBanDurationChange(event.target.value)}
-                  value={banDuration}
+                <Select
+                  items={BAN_DURATION_LABELS}
+                  value={banDuration || "permanent"}
+                  onValueChange={(value) =>
+                    onBanDurationChange(value === "permanent" ? "" : (value ?? ""))
+                  }
                 >
-                  {BAN_DURATION_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger
+                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm shadow-xs data-[size=default]:h-10"
+                    disabled={busy}
+                    id={`ban-duration-${user.id}`}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {BAN_DURATION_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value || "permanent"}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">

@@ -4,6 +4,7 @@ import db, {
   balls,
   chatMessages,
   innings,
+  matchReactions,
   matchUserStats,
   matches,
   outbox,
@@ -61,6 +62,12 @@ const SEED_PREDICTIONS = [
   { userId: "demo-fan-3", overNumber: 1, bucket: "11+" as const, points: 3, scored: true },
   // Upcoming over 2, waiting to be scored
   { userId: "demo-fan-1", overNumber: 2, bucket: "6-10" as const, points: 0, scored: false },
+];
+
+const SEED_REACTIONS = [
+  { userId: "demo-fan-1", reaction: "excited" as const },
+  { userId: "demo-fan-2", reaction: "nervous" as const },
+  { userId: "demo-fan-3", reaction: "frustrated" as const },
 ];
 
 const SEED_CHAT = [
@@ -249,6 +256,15 @@ async function seedDemo(tx: SeedTransaction) {
     })),
   );
 
+  await tx.insert(matchReactions).values(
+    SEED_REACTIONS.map((reaction) => ({
+      matchId: DEMO_MATCH_ID,
+      userId: reaction.userId,
+      reaction: reaction.reaction,
+      createdAt: new Date(NOW - 60_000),
+    })),
+  );
+
   const batterTotals = new Map<string, number>();
   for (const ball of SEED_BALLS) {
     batterTotals.set(ball.striker, (batterTotals.get(ball.striker) ?? 0) + ball.runs);
@@ -273,7 +289,7 @@ async function seedDemo(tx: SeedTransaction) {
     },
   ]);
 
-  return `Seeded demo match "${DEMO_MATCH_ID}": ${SEED_BALLS.length} balls, ${SEED_PREDICTIONS.length} predictions, ${SEED_CHAT.length} chat messages, ${commentaryRows.length} commentary rows, 2 ask queries.`;
+  return `Seeded demo match "${DEMO_MATCH_ID}": ${SEED_BALLS.length} balls, ${SEED_PREDICTIONS.length} predictions, ${SEED_CHAT.length} chat messages, ${SEED_REACTIONS.length} reactions, ${commentaryRows.length} commentary rows, 2 ask queries.`;
 }
 
 db.transaction(seedDemo)

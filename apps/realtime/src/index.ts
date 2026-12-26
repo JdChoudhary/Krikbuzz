@@ -172,6 +172,13 @@ subscriber.on("message", (name, raw) => {
   try {
     const event = eventSchema.parse(JSON.parse(raw));
     if (name !== topic(event.matchId)) return;
+    if(event.type==="score"){
+      const room=rooms.get(event.matchId);
+      if(!room || event.scoreboard.matchId!==event.matchId)return;
+      const wire=JSON.stringify(event);
+      for(const peer of room.peers) peer.send(wire);
+      return;
+    }
     if (event.type === "chat.message") {
       void rooms
         .get(event.matchId)

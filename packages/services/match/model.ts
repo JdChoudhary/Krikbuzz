@@ -1,3 +1,4 @@
+import { scoreboardSchema } from "@repo/realtime";
 import { z } from "zod";
 
 export const MATCH_STATUSES = ["upcoming", "live", "completed"] as const;
@@ -49,34 +50,12 @@ export type NewMatch = z.output<typeof createMatchInputSchema>;
  * TypeScript types below are inferred from them, so the contract and the types
  * cannot drift apart.
  */
-export const inningsSummarySchema = z.object({
-  id: z.string(),
-  inningsNumber: z.number().int(),
-  battingTeam: z.string(),
-  bowlingTeam: z.string(),
-  totalRuns: z.number().int(),
-  totalWickets: z.number().int(),
-  legalBalls: z.number().int(),
-  overs: z.string(),
-  runRate: z.number(),
-  extras: z.number().int(),
-  targetRuns: z.number().int().nullable(),
-  status: z.enum(INNINGS_STATUSES),
-});
-export type InningsSummary = z.infer<typeof inningsSummarySchema>;
-
-export const scoreboardSchema = z.object({
-  matchId: z.string(),
-  title: z.string(),
-  status: matchStatusSchema,
-  currentInnings: z.number().int(),
-  totalInnings: z.number().int(),
-  oversPerInnings: z.number().int(),
-  cycleStart: z.number().int(),
-  currentSeq: z.number().int(),
-  innings: z.array(inningsSummarySchema),
-  current: inningsSummarySchema.nullable(),
-});
+export {
+  providerInfoSchema,
+  scoreboardSchema,
+  inningsSummarySchema,
+  type InningsSummary,
+} from "@repo/realtime";
 export type Scoreboard = z.infer<typeof scoreboardSchema>;
 
 /** 22 legal balls -> "3.4". Only legal deliveries count towards overs. */

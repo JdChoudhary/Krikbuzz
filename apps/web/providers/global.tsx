@@ -9,7 +9,7 @@ import { Toaster } from "@/components/ui/toast";
 // import { trpc } from "@/trpc/client";
 import type { ServerRouter } from "@repo/trpc/client";
 import { createTRPCClient } from "@repo/trpc/client";
-import { TRPCProvider, useTRPCClient } from "~/trpc/client";
+import { TRPCProvider } from "~/trpc/client";
 import { createTRPCHttpBatchClientClient } from "@/trpc/create-client";
 
 const queryClient = new QueryClient({

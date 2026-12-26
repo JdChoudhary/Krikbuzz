@@ -89,7 +89,12 @@ export class MatchService {
       .select()
       .from(matches)
       .where(status ? eq(matches.status, status) : undefined)
-      .orderBy(desc(matches.createdAt))
+      .orderBy(
+        desc(sql`${matches.id} = ${DEMO_MATCH_ID}`),
+        desc(sql`${matches.status} = 'live'`),
+        desc(sql`coalesce(${matches.startedAt},${matches.createdAt})`),
+        matches.id,
+      )
       .limit(Math.min(Math.max(Math.trunc(limit), 1), MAX_LIST_LIMIT));
   }
 
@@ -179,18 +184,31 @@ export class MatchService {
     const match = rows[0]?.match;
     if (!match) throw new ServiceError(`Match ${matchId} not found`, 404, "MATCH_NOT_FOUND");
 
-    const summaries = rows.flatMap((row) => (row.innings ? [toInningsSummary(row.innings)] : []));
-    return {
-      matchId: match.id,
-      title: match.title,
-      status: match.status,
-      currentInnings: match.currentInnings,
-      totalInnings: match.totalInnings,
-      oversPerInnings: match.oversPerInnings,
-      currentSeq: match.currentSeq,
-      cycleStart: match.cycleStart,
-      innings: summaries,
-      current: summaries.find((s) => s.inningsNumber === match.currentInnings) ?? null,
-    };
+    return buildScoreboard(
+      match,
+      rows.flatMap((row) => (row.innings ? [row.innings] : [])),
+    );
   }
+}
+
+export function buildScoreboard(match: MatchRow, rows: InningsRow[]): Scoreboard {
+  const summaries = rows.map((row) => {
+    const innings = toInningsSummary(row);
+    const code = match.providerInfo?.[row.battingTeam === match.homeTeam ? "home" : "away"].code;
+    return code ? { ...innings, battingCode: code } : innings;
+  });
+  return {
+    ...(match.id.startsWith("sm-") ? { revision: match.updatedAt.getTime() } : {}),
+    ...(match.providerInfo ? { providerInfo: match.providerInfo } : {}),
+    matchId: match.id,
+    title: match.title,
+    status: match.status,
+    currentInnings: match.currentInnings,
+    totalInnings: match.totalInnings,
+    oversPerInnings: match.oversPerInnings,
+    currentSeq: match.currentSeq,
+    cycleStart: match.cycleStart,
+    innings: summaries,
+    current: summaries.find((s) => s.inningsNumber === match.currentInnings) ?? null,
+  };
 }

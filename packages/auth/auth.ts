@@ -23,6 +23,9 @@ export const auth = betterAuth({
   trustedOrigins,
   emailAndPassword: {
     enabled: true,
+    // New fans can sign in immediately with emailVerified: false; no mail provider is required.
+    requireEmailVerification: false,
+    autoSignIn: true,
   },
   socialProviders:
     env.GOOGLE_OAUTH_CLIENT_ID && env.GOOGLE_OAUTH_CLIENT_SECRET

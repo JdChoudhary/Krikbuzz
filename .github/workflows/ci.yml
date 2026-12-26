@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d dev"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/dev
+      REDIS_URL: redis://127.0.0.1:6379
+      REDIS_NAMESPACE: krikbuzz
+      BETTER_AUTH_SECRET: ci-test-secret-0123456789abcdef
+      BETTER_AUTH_URL: http://localhost:8000
+      AUTH_TRUSTED_ORIGINS: http://localhost:3000
+      WORKER_ROLE: publisher
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Create test env file
+        run: |
+          cat > .env <<EOF
+          DATABASE_URL=$DATABASE_URL
+          REDIS_URL=$REDIS_URL
+          REDIS_NAMESPACE=$REDIS_NAMESPACE
+          BETTER_AUTH_SECRET=$BETTER_AUTH_SECRET
+          BETTER_AUTH_URL=$BETTER_AUTH_URL
+          AUTH_TRUSTED_ORIGINS=$AUTH_TRUSTED_ORIGINS
+          WORKER_ROLE=$WORKER_ROLE
+          EOF
+      - name: Check types
+        run: pnpm check-types
+      - name: Lint
+        run: pnpm lint
+      - name: Unit tests
+        run: pnpm test
+      - name: Generate database migrations
+        run: pnpm --filter @repo/database db:generate
+      - name: Match feed tests
+        run: pnpm --filter @repo/api test:feed
+      - name: Realtime tests
+        run: pnpm test:realtime

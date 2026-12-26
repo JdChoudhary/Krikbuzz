@@ -19,8 +19,8 @@ SELECT (SELECT count(*) FROM balls WHERE match_id = 'demo') AS deliveries,
 ```sql
 SELECT 'matches'::regclass, 'innings'::regclass, 'balls'::regclass,
        'predictions'::regclass, 'match_user_stats'::regclass, 'chat_messages'::regclass,
-       'ball_commentary'::regclass, 'innings_summaries'::regclass, 'ask_queries'::regclass,
-       'push_subscriptions'::regclass, 'outbox_events'::regclass;
+       'match_reactions'::regclass, 'ball_commentary'::regclass, 'innings_summaries'::regclass,
+       'ask_queries'::regclass, 'push_subscriptions'::regclass, 'outbox_events'::regclass;
 ```
 
 ## Local demo resets

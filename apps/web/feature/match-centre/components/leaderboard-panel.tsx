@@ -1,4 +1,4 @@
-import { Crown } from "lucide-react";
+import { Crown, Trophy } from "lucide-react";
 
 import type { LeaderboardRow } from "../lib/types";
 
@@ -25,7 +25,11 @@ export function LeaderboardPanel({
       id="leaderboard"
     >
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold tracking-tight" id="leaderboard-heading">
+        <h2
+          className="flex items-center gap-1.5 text-sm font-semibold tracking-tight"
+          id="leaderboard-heading"
+        >
+          <Trophy aria-hidden="true" className="size-4 text-amber-500" />
           Leaderboard
         </h2>
         {!isLoading && rows.length > 0 && (
@@ -34,7 +38,11 @@ export function LeaderboardPanel({
       </div>
 
       {isLoading ? (
-        <div className="mt-3 flex flex-col gap-2" role="status" aria-label="Loading leaderboard">
+        <div
+          aria-label="Loading leaderboard"
+          className="mt-3 flex flex-col gap-2"
+          role="status"
+        >
           {[0, 1, 2].map((row) => (
             <div className="h-11 animate-pulse rounded-xl bg-muted" key={row} />
           ))}

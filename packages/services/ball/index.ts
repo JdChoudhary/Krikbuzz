@@ -1,3 +1,4 @@
+import { enqueueWicket } from "../push";
 import { settleOver } from "../prediction/settle";
 import { and, asc, desc, eq, gt, sql } from "@repo/database";
 import { ballEvent } from "@repo/realtime";
@@ -150,6 +151,25 @@ export class BallService {
 
     // Reserve a durable job. The worker calls the model only after commit.
     await tx.insert(ballCommentary).values({ matchId: match.id, ballId: ball!.id });
+
+    if (ball!.isWicket) {
+      const dismissed = ball!.dismissedPlayer;
+      const overs = Math.floor(legalBalls / 6) + "." + (legalBalls % 6);
+      await enqueueWicket(
+        tx,
+        match.id,
+        "Wicket! " + match.title,
+        (dismissed ? dismissed + " out · " : "") +
+          currentInnings.battingTeam +
+          " " +
+          totalRuns +
+          "/" +
+          totalWickets +
+          " (" +
+          overs +
+          " overs)",
+      );
+    }
 
     // Never publish before commit or let a failed Redis connection block scoring.
     await tx.insert(outbox).values({

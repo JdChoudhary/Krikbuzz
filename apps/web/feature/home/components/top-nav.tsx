@@ -1,11 +1,12 @@
 import Link from "next/link";
 
+import { PwaInstall } from "@/components/pwa-install";
 import { AccountMenu } from "./account-menu";
 import { Brand } from "./brand";
 
 export function TopNav({ apiStatus }: { apiStatus: "online" | "offline" | "checking" }) {
   const statusLabel =
-    apiStatus === "online" ? "Live" : apiStatus === "checking" ? "Connecting" : "Offline";
+    apiStatus === "online" ? "Connected" : apiStatus === "checking" ? "Connecting" : "Offline";
   const statusTone =
     apiStatus === "online"
       ? "bg-emerald-500"
@@ -37,7 +38,7 @@ export function TopNav({ apiStatus }: { apiStatus: "online" | "offline" | "check
 
         <div className="flex items-center gap-2">
           <span
-            className="hidden items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground sm:inline-flex"
+            className="hidden items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground lg:inline-flex"
             title={`Live score status: ${apiStatus}`}
           >
             <span
@@ -47,6 +48,7 @@ export function TopNav({ apiStatus }: { apiStatus: "online" | "offline" | "check
             />
             {statusLabel}
           </span>
+          <PwaInstall />
           <AccountMenu />
         </div>
       </div>
@@ -57,8 +59,9 @@ export function TopNav({ apiStatus }: { apiStatus: "online" | "offline" | "check
 const primaryNav = [
   { label: "Home", href: "/" },
   { label: "Match centre", href: "/matches/demo" },
-  { label: "Top matches", href: "/#top-matches" },
-  { label: "Fan zone", href: "/#leaderboard" },
+  { label: "Fixtures", href: "/schedule" },
+  { label: "Stats", href: "/stats" },
+  { label: "Leaderboard", href: "/#leaderboard" },
 ];
 
 const bottomItems = [
@@ -127,7 +130,7 @@ export function BottomNav() {
           <li className="flex-1" key={item.label}>
             <Link
               aria-current={item.active ? "page" : undefined}
-              className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+              className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
                 item.active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
               }`}
               href={item.href}

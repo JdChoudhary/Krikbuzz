@@ -36,6 +36,13 @@ export interface SubmitPredictionInput {
   bucket: PredictionBucket;
 }
 
+export const HIDDEN_LEADERBOARD_NAME = "Hidden fan";
+
+/** Fans who hide their name keep their points and rank, but not their name. */
+export function leaderboardName(name: string, hidden: boolean): string {
+  return hidden ? HIDDEN_LEADERBOARD_NAME : name;
+}
+
 export interface LeaderboardEntry {
   rank: number;
   entryId: string;

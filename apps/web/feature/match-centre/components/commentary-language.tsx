@@ -1,6 +1,13 @@
 "use client";
 
-import { ChevronDown, Languages } from "lucide-react";
+import { Languages } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   createContext,
   useCallback,
@@ -97,38 +104,43 @@ export function useCommentaryLanguage(): CommentaryLanguageContextValue {
   return value;
 }
 
+const LANGUAGE_LABELS = Object.fromEntries(
+  COMMENTARY_LANGUAGES.map((item) => [item.code, item.nativeLabel]),
+);
+
 export function CommentaryLanguageSelect({ className }: { className?: string }) {
   const { language, setLanguage } = useCommentaryLanguage();
   const current =
     COMMENTARY_LANGUAGES.find((item) => item.code === language) ?? COMMENTARY_LANGUAGES[0]!;
 
   return (
-    <label className={cn("relative inline-flex min-w-0 items-center", className)}>
-      <span className="sr-only">Commentary language</span>
-      <Languages
-        aria-hidden="true"
-        className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground"
-      />
-      <select
-        aria-label={`Commentary language: ${current.label}`}
-        className="h-11 w-[6.5rem] appearance-none truncate rounded-xl border border-input bg-background pl-7 pr-6 text-xs font-medium text-foreground shadow-xs transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/15 sm:h-9 sm:w-[7.75rem] sm:pl-8 sm:text-sm"
-        onChange={(event) => {
-          const next = event.target.value;
-          if (isCommentaryLanguage(next)) setLanguage(next);
-        }}
-        title={`Commentary language: ${current.label} (${current.nativeLabel})`}
+    <div className={cn("relative inline-flex min-w-0 items-center", className)}>
+      <Select
+        items={LANGUAGE_LABELS}
         value={language}
+        onValueChange={(value) => {
+          if (value && isCommentaryLanguage(value)) setLanguage(value);
+        }}
       >
-        {COMMENTARY_LANGUAGES.map((item) => (
-          <option key={item.code} value={item.code}>
-            {item.nativeLabel}
-          </option>
-        ))}
-      </select>
-      <ChevronDown
-        aria-hidden="true"
-        className="pointer-events-none absolute right-2 size-3.5 text-muted-foreground"
-      />
-    </label>
+        <SelectTrigger
+          aria-label={`Commentary language: ${current.label}`}
+          className="relative h-11 w-[6.5rem] rounded-xl border border-input bg-background pl-7 pr-6 text-xs font-medium text-foreground shadow-xs transition-colors hover:bg-muted/60 data-[size=default]:h-11 sm:h-9 sm:w-[7.75rem] sm:pl-8 sm:text-sm sm:data-[size=default]:h-9"
+          title={`Commentary language: ${current.label} (${current.nativeLabel})`}
+        >
+          <Languages
+            aria-hidden="true"
+            className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground"
+          />
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent align="end">
+          {COMMENTARY_LANGUAGES.map((item) => (
+            <SelectItem key={item.code} value={item.code}>
+              {item.nativeLabel}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }

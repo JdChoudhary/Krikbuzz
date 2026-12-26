@@ -31,8 +31,14 @@
         "CHAT_LLM_URL",
         "CHAT_LLM_KEY",
         "CHAT_LLM_MODEL",
+        "VAPID_PUBLIC_KEY",
         "WORKER_ROLE"
       ]
+    },
+    "@repo/worker#dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["DATABASE_URL","REDIS_URL","REDIS_NAMESPACE","WORKER_ROLE","MATCH_LLM_*","CHAT_LLM_*","VAPID_*","SPORTMONKS_*","CRICLIVE_*","CRICSHEET_*"]
     },
     "@repo/api#test:feed": {
       "cache": false,

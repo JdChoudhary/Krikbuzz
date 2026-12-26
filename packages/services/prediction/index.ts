@@ -2,7 +2,13 @@ import { and, asc, desc, eq, sql } from "@repo/database";
 import db, { balls, innings, matchUserStats, matches, predictions, user } from "@repo/database";
 
 import { ServiceError } from "../errors";
-import { isPredictionBucket, type LeaderboardEntry, type SubmitPredictionInput } from "./model";
+import {
+  isPredictionBucket,
+  leaderboardName,
+  type LeaderboardEntry,
+  type SubmitPredictionInput,
+} from "./model";
+import { summarizePerformance, type FanPerformance } from "./gamification";
 
 type Prediction = typeof predictions.$inferSelect;
 
@@ -59,6 +65,7 @@ export class PredictionService {
    * Shares the match lock with other fans so the simulator cannot start the over mid-insert.
    */
   async submitPrediction(input: SubmitPredictionInput): Promise<Prediction> {
+    if (/^sm-\d+$/.test(input.matchId)) throw new ServiceError("Over predictions require delivery data.",409,"PREDICTIONS_UNAVAILABLE");
     if (!isPredictionBucket(input.bucket)) {
       throw new ServiceError(`Invalid bucket: ${input.bucket}`, 400, "INVALID_BUCKET");
     }
@@ -172,11 +179,68 @@ export class PredictionService {
     });
   }
 
+  async getPerformance(matchId: string, userId: string): Promise<FanPerformance> {
+    const [match] = await db
+      .select({
+        id: matches.id,
+        status: matches.status,
+        cycleStart: matches.cycleStart,
+        oversPerInnings: matches.oversPerInnings,
+      })
+      .from(matches)
+      .where(eq(matches.id, matchId))
+      .limit(1);
+    if (!match) throw new ServiceError(`Match ${matchId} not found`, 404, "MATCH_NOT_FOUND");
+
+    const picks = await db
+      .select({
+        innings: predictions.innings,
+        overNumber: predictions.overNumber,
+        points: predictions.points,
+      })
+      .from(predictions)
+      .where(
+        and(
+          eq(predictions.matchId, matchId),
+          eq(predictions.cycleStart, match.cycleStart),
+          eq(predictions.userId, userId),
+          eq(predictions.scored, true),
+        ),
+      )
+      .orderBy(asc(predictions.innings), asc(predictions.overNumber));
+
+    const ranked = await db
+      .select({ userId: matchUserStats.userId })
+      .from(matchUserStats)
+      .where(
+        and(
+          eq(matchUserStats.matchId, matchId),
+          eq(matchUserStats.cycleStart, match.cycleStart),
+        ),
+      )
+      .orderBy(
+        desc(matchUserStats.totalPoints),
+        desc(matchUserStats.correctPredictions),
+        desc(matchUserStats.predictionsCount),
+        asc(matchUserStats.updatedAt),
+        asc(matchUserStats.userId),
+      );
+    const index = ranked.findIndex((row) => row.userId === userId);
+
+    return summarizePerformance({
+      picks,
+      oversPerInnings: match.oversPerInnings,
+      rank: index === -1 ? null : index + 1,
+      matchCompleted: match.status === "completed",
+    });
+  }
+
   async getLeaderboard(matchId: string, limit = 50): Promise<LeaderboardEntry[]> {
     const rows = await db
       .select({
         entryId: matchUserStats.id,
         name: user.name,
+        hidden: user.hideLeaderboardName,
         totalPoints: matchUserStats.totalPoints,
         predictionsCount: matchUserStats.predictionsCount,
         correctPredictions: matchUserStats.correctPredictions,
@@ -207,6 +271,10 @@ export class PredictionService {
         .where(eq(matches.id, matchId));
       if (!match) throw new ServiceError("Match not found", 404, "MATCH_NOT_FOUND");
     }
-    return rows.map((row, index) => ({ rank: index + 1, ...row }));
+    return rows.map(({ hidden, ...row }, index) => ({
+      rank: index + 1,
+      ...row,
+      name: leaderboardName(row.name, hidden),
+    }));
   }
 }

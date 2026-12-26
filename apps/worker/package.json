@@ -4,28 +4,30 @@
   "version": "1.0.0",
   "scripts": {
     "lint": "eslint src --max-warnings 0",
-    "dev": "dotenv -e ../../.env -- tsx watch src/index.ts",
+    "dev": "dotenv -e ../../.env -- tsx watch src/index.ts --demo",
     "start": "node dist/index.js",
     "build": "tsc --noEmit && tsup",
     "typecheck": "tsc --noEmit",
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
-    "@repo/services": "workspace:*",
     "@repo/database": "workspace:*",
     "@repo/queue": "workspace:*",
-    "@repo/redis": "workspace:*",
     "@repo/realtime": "workspace:*",
+    "@repo/redis": "workspace:*",
+    "@repo/services": "workspace:*",
+    "web-push": "3.6.7",
     "zod": "^4.3.5"
   },
   "devDependencies": {
-    "eslint": "^9.39.1",
     "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@types/node": "^22.15.3",
-    "typescript": "^5.9.3",
+    "@types/web-push": "3.6.4",
     "dotenv-cli": "^11.0.0",
+    "eslint": "^9.39.1",
+    "tsup": "^8.5.1",
     "tsx": "^4.21.0",
-    "tsup": "^8.5.1"
+    "typescript": "^5.9.3"
   }
 }
