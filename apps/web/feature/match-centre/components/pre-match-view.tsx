@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 
 import { buildMatchPreview, type PlayerRole } from "../lib/pre-match";
+import { matchFormatLabel } from "../lib/format";
 import { teamCode } from "../lib/scorecard";
 import type { Scoreboard } from "../lib/types";
 
@@ -103,7 +104,7 @@ export function PreMatchView({
         <div className="relative p-5 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-medium text-zinc-400">
-              {scoreboard.title} · {scoreboard.oversPerInnings} overs
+              {scoreboard.title} · {matchFormatLabel(scoreboard.oversPerInnings)}
             </p>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-300 ring-1 ring-inset ring-amber-400/25">
               <span aria-hidden="true" className="size-1.5 rounded-full bg-amber-400" />
@@ -170,7 +171,7 @@ export function PreMatchView({
                   Format
                 </dt>
                 <dd className="mt-0.5 font-medium text-foreground">
-                  {scoreboard.oversPerInnings} overs · {scoreboard.totalInnings} innings
+                  {matchFormatLabel(scoreboard.oversPerInnings)} · {scoreboard.totalInnings} innings
                 </dd>
               </div>
               <div className="min-w-0">

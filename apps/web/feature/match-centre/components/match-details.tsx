@@ -1,3 +1,4 @@
+import { matchFormatLabel } from "../lib/format";
 import { buildScorecard, getMatchResult, teamCode, type ScorecardData } from "../lib/scorecard";
 import type { BallItem, MatchSummary, Scoreboard } from "../lib/types";
 
@@ -77,7 +78,7 @@ export function MatchDetails({ board, match }: { board: Scoreboard; match?: Matc
       <Facts
         rows={[
           ["Teams", match && match.homeTeam + " vs " + match.awayTeam],
-          ["Format", board.oversPerInnings + " overs per side"],
+          ["Format", matchFormatLabel(board.oversPerInnings)],
           ["Venue", match?.venue],
           [board.status === "upcoming" ? "Scheduled" : "Started", date(match?.startedAt)],
           ["Finished", board.status === "completed" ? date(match?.completedAt) : null],

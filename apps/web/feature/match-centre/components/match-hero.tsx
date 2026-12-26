@@ -4,7 +4,7 @@ import { ArrowRight, Trophy } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-import { ballLabel } from "../lib/format";
+import { ballLabel, matchFormatLabel } from "../lib/format";
 import { getMatchResult, teamCode, type ScorecardData } from "../lib/scorecard";
 import type { BallItem, Scoreboard } from "../lib/types";
 import { BattersBowling } from "./live-players";
@@ -40,7 +40,7 @@ function chaseSummary(scoreboard: Scoreboard, data: ScorecardData): string | nul
   const { target, runsRequired, ballsRemaining } = data.matchInfo;
 
   if (target === null || runsRequired === null) {
-    return `${current.battingTeam} batting first · ${scoreboard.oversPerInnings} overs`;
+    return `${current.battingTeam} batting first · ${matchFormatLabel(scoreboard.oversPerInnings)}`;
   }
 
   if (scoreboard.status === "completed") {
@@ -123,7 +123,7 @@ export function MatchHero({
           aria-hidden
           className="absolute inset-0 -z-10 bg-linear-to-r from-slate-950 via-slate-950/85 to-slate-950/10 sm:via-slate-950/55 sm:to-transparent"
         />
-        <div className={cn("p-5 sm:p-7", href && "lg:px-10 lg:py-8")}>
+        <div className={cn("p-4 sm:p-5", href && "lg:px-8 lg:py-5")}>
           <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
             <span
               className={cn(
@@ -140,7 +140,7 @@ export function MatchHero({
               {statusLabel}
             </span>
             <span className="text-slate-200">
-              {scoreboard.oversPerInnings} overs{" "}
+              {matchFormatLabel(scoreboard.oversPerInnings)}{" "}
               {current &&
                 !completed &&
                 " · " + (current.inningsNumber === 1 ? "1st" : "2nd") + " innings"}
@@ -149,40 +149,40 @@ export function MatchHero({
           <Heading
             id="live-match-title"
             className={cn(
-              "mt-4 max-w-[85%] text-balance text-xl font-bold tracking-tight sm:max-w-[65%] sm:text-2xl",
-              href && "lg:text-3xl",
+              "mt-2 max-w-[85%] text-balance text-lg font-bold tracking-tight sm:max-w-[65%] sm:text-xl",
+              href && "lg:text-2xl",
             )}
           >
             {scoreboard.title.split(" — ")[0]}
           </Heading>
           {current && !completed && (
             <>
-              <p className="mt-4 text-sm font-semibold text-sky-200">
+              <p className="mt-1.5 text-sm font-semibold text-sky-200">
                 {current.battingTeam} batting
               </p>
               <div
                 aria-live="polite"
                 aria-atomic="true"
-                className="mt-1 flex flex-wrap items-baseline gap-3 tabular-nums"
+                className="mt-0.5 flex flex-wrap items-baseline gap-3 tabular-nums"
               >
                 <span
                   className={cn(
-                    "text-5xl font-extrabold tracking-tight sm:text-6xl",
-                    href && "lg:text-7xl",
+                    "text-4xl font-extrabold tracking-tight sm:text-5xl",
+                    href && "lg:text-6xl",
                   )}
                 >
                   {current.totalRuns}
                   <span className="text-lime-300">/{current.totalWickets}</span>
                 </span>
-                <span className="text-base font-semibold sm:text-lg">{current.overs} ov</span>
+                <span className="text-sm font-semibold sm:text-base">{current.overs} ov</span>
               </div>
               {previous && (
-                <p className="mt-2 text-sm text-slate-100">
+                <p className="mt-1 text-xs text-slate-100 sm:text-sm">
                   {previous.battingTeam} {previous.totalRuns}/{previous.totalWickets} (
                   {previous.overs} ov)
                 </p>
               )}
-              <p className="mt-3 max-w-[90%] text-sm font-medium text-slate-100 sm:max-w-[62%]">
+              <p className="mt-1.5 max-w-[90%] text-sm font-medium text-slate-100 sm:max-w-[62%]">
                 {banner}
               </p>
             </>
@@ -190,7 +190,7 @@ export function MatchHero({
           {href && (
             <Link
               href={href}
-              className="mt-6 inline-flex min-h-11 items-center gap-3 rounded-lg bg-lime-300 px-5 text-sm font-bold text-slate-950 transition-colors hover:bg-lime-200"
+              className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg bg-lime-300 px-4 text-sm font-bold text-slate-950 transition-colors hover:bg-lime-200 sm:min-h-10"
             >
               Open match centre <ArrowRight aria-hidden size={17} />
             </Link>
@@ -198,27 +198,27 @@ export function MatchHero({
         </div>
       </div>
       {current && !completed && (
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b px-5 py-4 sm:gap-x-8 sm:px-7">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b px-4 py-2.5 sm:gap-x-8 sm:px-6 sm:py-3">
           {[
             ["CRR", info.crr.toFixed(2)],
             ["RRR", info.rrr?.toFixed(2) ?? "—"],
             ["Target", info.target ?? "—"],
           ].map(([label, value]) => (
             <div key={label} className="flex flex-col gap-0.5">
-              <span className="text-xs font-medium text-muted-foreground">{label}</span>
-              <strong className="text-base tabular-nums">{value}</strong>
+              <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
+              <strong className="text-sm tabular-nums">{value}</strong>
             </div>
           ))}
           <div className="ml-auto flex items-center gap-2">
             <div className="hidden text-right min-[410px]:block">
-              <p className="text-xs text-muted-foreground">Last ball</p>
+              <p className="text-[11px] text-muted-foreground">Last ball</p>
               <p className="text-sm font-semibold">{lastBallCaption(lastBall)}</p>
             </div>
             <span
               aria-label={"Last ball, " + lastBallCaption(lastBall)}
               key={lastBall?.id}
               className={cn(
-                "grid size-10 place-items-center rounded-full bg-muted text-xl font-bold motion-safe:animate-in motion-safe:zoom-in-90",
+                "grid size-9 place-items-center rounded-full bg-muted text-lg font-bold motion-safe:animate-in motion-safe:zoom-in-90",
                 lastBallTone(lastBall),
               )}
             >
@@ -227,7 +227,7 @@ export function MatchHero({
           </div>
         </div>
       )}
-      <div className="px-4 pb-4 sm:px-6 sm:pb-6">
+      <div className="px-4 pb-3 sm:px-6 sm:pb-4">
         {current ? (
           completed && matchResult ? (
             <>
@@ -306,12 +306,12 @@ export function MatchHero({
                     "lg:grid lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-center lg:gap-6",
                 )}
               >
-                <div className="mt-4 min-w-0">
+                <div className="mt-2 min-w-0">
                   <OverCarousel overs={data.overs} />
                 </div>
 
                 {win && (
-                  <div className="mt-4 rounded-xl border bg-background/70 p-3.5 sm:p-4">
+                  <div className="mt-2 rounded-xl border bg-background/70 p-2.5 sm:p-3">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="flex min-w-0 items-center gap-1.5 font-medium text-foreground">
                         <span
@@ -338,7 +338,7 @@ export function MatchHero({
                       aria-valuemax={100}
                       aria-valuemin={0}
                       aria-valuenow={win.battingPercent}
-                      className="mt-2 flex h-2 overflow-hidden rounded-full bg-amber-400"
+                      className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-amber-400"
                       role="progressbar"
                     >
                       <div
@@ -362,7 +362,7 @@ export function MatchHero({
                         }
                       : null
                   }
-                  className="mt-3 sm:mt-4"
+                  className="mt-2 sm:mt-3"
                   partnership={{
                     runs: data.partnership.runs,
                     balls: data.partnership.balls,

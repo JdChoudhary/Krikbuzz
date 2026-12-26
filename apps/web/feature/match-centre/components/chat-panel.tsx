@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { useEffect, useRef } from "react";
+import { formatDisplayName } from "@/lib/format-name";
 import type { ChatMessage } from "../lib/types";
 
 export function ChatPanel({
@@ -69,7 +70,7 @@ export function ChatPanel({
               key={message.id}
             >
               <p className="min-w-0 flex-1 break-words text-[13px] leading-snug text-foreground">
-                <strong className="mr-2 text-primary">{message.name}</strong>
+                <strong className="mr-2 text-primary">{formatDisplayName(message.name)}</strong>
                 {message.text}
               </p>
               <time
