@@ -261,7 +261,7 @@ outside database transactions.
 Key resolution is server-only. Match features use the shared
 `GOOGLE_GENERATIVE_AI_API_KEY`/`GEMINI_API_KEY` plus optional feature overrides.
 Chat moderation only uses Gemini when `CHAT_LLM_KEY` or `CHAT_LLM_MODEL` is set,
-defaults to `gemini-2.5-flash-lite`, and never borrows match keys. A missing
+defaults to `gemini-3.1-flash-lite`, and never borrows match keys. A missing
 match key produces template output; a missing chat key in production rejects
 publication.
 

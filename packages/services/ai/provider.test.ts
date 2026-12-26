@@ -49,9 +49,9 @@ test("supports the shared Google key and defaults to a Gemini model", async () =
     },
   );
   assert.ok(model);
-  assert.equal(model.name, "gemini-3.5-flash-lite");
+  assert.equal(model.name, "gemini-3.1-flash-lite");
   assert.equal(await model.complete("Hello"), "Shared line.");
-  assert.match(requestUrl, /models\/gemini-3\.5-flash-lite:generateContent/);
+  assert.match(requestUrl, /models\/gemini-3\.1-flash-lite:generateContent/);
 });
 
 test("returns undefined when no AI settings exist and rejects partial settings", () => {
@@ -64,9 +64,9 @@ test("returns undefined when no AI settings exist and rejects partial settings",
 
 test("uses separate default model buckets for commentary, ask and chat moderation", () => {
   const env = { GOOGLE_GENERATIVE_AI_API_KEY: "shared-key" };
-  assert.equal(createCommentaryModel(env)?.name, "gemini-3.5-flash-lite");
-  assert.equal(createAskModel(env)?.name, "gemini-2.5-flash");
-  assert.equal(createChatModel(env)?.name, "gemini-2.5-flash-lite");
+  assert.equal(createCommentaryModel(env)?.name, "gemini-3.1-flash-lite");
+  assert.equal(createAskModel(env)?.name, "gemini-3.1-flash-lite");
+  assert.equal(createChatModel(env)?.name, "gemini-3.1-flash-lite");
 });
 
 test("per-feature keys and models override defaults independently", () => {
@@ -108,7 +108,7 @@ test("chat key alone uses a separate default chat model", () => {
     MATCH_LLM_MODEL: "gemini-match",
   });
   assert.ok(model);
-  assert.equal(model.name, "gemini-2.5-flash-lite");
+  assert.equal(model.name, "gemini-3.1-flash-lite");
 });
 
 test("chat moderation model uses separate settings and system instruction", async () => {
