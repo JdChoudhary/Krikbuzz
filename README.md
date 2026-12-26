@@ -1,9 +1,11 @@
-# Krikbuzz
+# Krikbuzz Live
 
 Krikbuzz is a live cricket match product. It includes an Express/tRPC API, a
 WebSocket gateway, background workers, and a Next.js PWA. Fans can follow
 ball-by-ball updates, predict overs, chat, and ask grounded questions about a
 match.
+
+[Setup](#quick-start) · [Environment](#environment-setup) · [Test logins](#test-logins) · [Feature status](#feature-status) · [AI usage log](#ai-usage-log) · [Tests](#testing-and-ci)
 
 - [Architecture and internals](ARCHITECTURE.md)
 - [Database release checklist](packages/database/README.md)
@@ -11,28 +13,56 @@ match.
 
 ## Quick start
 
-Requirements:
+### Requirements
 
 - Node.js 22 or later. The integration tests use the global `WebSocket` API.
 - `pnpm` 12.30.1, as declared by `packageManager` in `package.json`.
 - PostgreSQL 15 and Redis 7. `docker-compose.yml` provides both for local use.
 - A disposable PostgreSQL database for tests. The tests create and drop schemas.
 
+### Environment setup
+
+Run these commands from the repository root in Bash (Git Bash or WSL on Windows).
+
 ```sh
 pnpm install --frozen-lockfile
 bash setup.sh
-# Edit the root .env: DATABASE_URL, BETTER_AUTH_SECRET, BETTER_AUTH_URL, REDIS_URL
-docker compose up -d postgresdb redis
-pnpm --filter @repo/database db:generate
-pnpm --filter @repo/database db:migrate
-pnpm --filter @repo/database db:seed   # optional demo fixture
+# Generate a local secret and copy the output into BETTER_AUTH_SECRET in .env
+openssl rand -hex 32
 ```
 
-`setup.sh` copies `.env.example` to `.env` when no root file exists. It then
-writes filtered `.env` files for each workspace. Use one `KEY=value` assignment
-per line and rerun the script after changing the root file.
+The first run creates `.env` from [`.env.example`](.env.example) if needed.
+Edit the root `.env`, then rerun `bash setup.sh` to sync the workspace files.
+Keep secrets out of Git. Restart running services after changing their settings.
 
-Run the processes in separate terminals:
+| Goal | Settings |
+| --- | --- |
+| Run the local demo | Replace `BETTER_AUTH_SECRET`. The sample database, Redis, auth and WebSocket URLs match Docker Compose and the local app ports. Keep `WORKER_ROLE=all`. |
+| Enable Gemini | Set `GOOGLE_GENERATIVE_AI_API_KEY` for commentary, Ask, summaries and moderation. Leave model overrides blank to use the defaults. |
+| Enable wicket alerts | Configure [VAPID keys](#push-notifications) and allow browser notifications. |
+| Import real fixtures | Configure one of the [optional data sources](#sportmonks-and-cricsheet). The simulator works without a sports API key. |
+
+### Database and services
+
+For a **new local database**, start PostgreSQL and Redis, then generate and review
+the missing cricket migration before applying it. For an existing database,
+follow the [release checklist](packages/database/README.md) first.
+
+```sh
+bash setup.sh
+docker compose up -d postgresdb redis
+docker compose exec postgresdb pg_isready -U postgres -d dev
+docker compose exec redis redis-cli ping
+pnpm --filter @repo/database db:generate
+# Review the generated SQL before continuing.
+pnpm --filter @repo/database db:migrate
+```
+
+The simulator creates `demo` automatically. To start with sample scores and
+predictions instead, run `pnpm --filter @repo/database db:seed` on an empty
+local database before starting the worker.
+
+Run each command in a separate terminal.
 
 ```sh
 pnpm --filter @repo/api dev        # API      http://localhost:8000
@@ -41,17 +71,84 @@ pnpm --filter @repo/worker dev     # Worker roles; dev defaults to all
 pnpm --filter web dev              # Web      http://localhost:3000
 ```
 
-The API publishes OpenAPI at `/openapi.json` and API docs at `/docs`.
-The web app opens the demo match at `http://localhost:3000/matches/demo`.
+Admins can open `/docs` with their Better Auth session or fetch `/openapi.json` with an admin bearer token. The combined reference includes Krikbuzz endpoints, `/api/auth/signup`, `/api/auth/login`, and native Better Auth and admin operations. The Better Auth aliases `/api/auth/reference` and `/api/auth/open-api/generate-schema` use the same gate. Anonymous requests receive 401 and fans receive 403. Access to the actual API endpoints is unchanged.
+
 
 The development worker defaults to `all`. The built worker defaults to
 `publisher`. Set `WORKER_ROLE` to `simulator`, `publisher`, `commentary`,
 `push`, `sportmonks`, `cricsheet`, or `all` to choose roles.
 Only the reserved `demo` match is advanced automatically by the simulator.
 
+### Verify the demo
+
+Open [India vs Australia](http://localhost:3000/matches/demo). Check the API
+and repeat the scoreboard request after a few seconds. During play, `currentSeq`
+should increase even when the score stays unchanged.
+
+```sh
+curl -fsS http://localhost:8000/api/health
+curl -fsS http://localhost:8000/api/matches/demo/scoreboard
+```
+
+## Test logins
+
+**Placeholder accounts only.** These addresses are examples for local testing.
+No passwords are provisioned by the seed. Replace the demo details before sharing
+a hosted walkthrough and distribute privileged credentials privately.
+
+| Role | Example email | Password | What to try |
+| --- | --- | --- | --- |
+| Fan | `fan1@example.test` | Choose at signup | Predict an over, vote and chat |
+| Second fan | `fan2@example.test` | Choose at signup | Use a private window to compare live updates and rankings |
+| Admin | `admin@example.test` | Choose at signup | Open the dashboard, simulate a ball and inspect API docs |
+
+1. [Sign up](http://localhost:3000/signup) once for each account. All accounts start as fans.
+2. To enable the example admin locally, run the command below against the development database. Check that it returns exactly the intended account.
+3. [Sign in](http://localhost:3000/login) again as that admin. Open the [dashboard](http://localhost:3000/admin) and [API reference](http://localhost:8000/docs). A fan should receive HTTP 403 from the reference.
+
+```sh
+docker compose exec postgresdb psql -U postgres -d dev \
+  -c "UPDATE \"user\" SET role = 'admin' WHERE email = 'admin@example.test' RETURNING email, role;"
+```
+
+## Feature status
+
+These results describe local development checks. Public deployment performance still needs verification.
+
+| Requirement | Status | Evidence or limitation |
+| --- | --- | --- |
+| M1 · Auth and roles | Verified locally | Signup, login, bearer and cookie sessions, admin-only simulation and docs |
+| M2 · Live feed | Partial contract match | Legal balls, wickets and run rate tested. HTTP replay returns up to 5,000 balls per page. Continue with `nextSince`. |
+| M3 · Realtime | Verified locally | 50 clients received six replayed balls and six live balls each. All 300 live messages arrived in sequence within 103 ms in the last run. |
+| M4 · Predictions | Verified locally | Over locking, duplicate prevention, scoring and leaderboard tests |
+| M5 · Chat | Verified locally | Moderation, abuse rejection and five attempts per ten seconds. Production needs a working moderation provider. |
+| M6 · Commentary and Ask | Partial | Reviewed Gemini lines are reused for equivalent deliveries. Fresh generation is quota-limited. Ask uses recorded match facts. |
+| M7 · Mobile experience | Implemented | Layout checked at 320, 375, 768 and 1280 px. A full accessibility audit is pending. |
+| G1 · Two Redis gateways | Verification pending | The integration suite timed out waiting for an invalid cursor connection to close. |
+| G2 · Innings summaries | Implemented | Three highlights per innings. Template fallback is possible. |
+| Bonus · Offline scorecard | Verified locally | A saved match reopened in offline Chrome. |
+| Bonus · Wicket push | Partially verified | Worker test passed. Device delivery still needs confirmation. |
+| Bonus · Voice Ask | Planned | Text input only |
+
+## AI usage log
+
+| Use | Tool | How the output is checked |
+| --- | --- | --- |
+| Development | OpenAI Codex | Assisted with implementation, UI iterations, debugging, tests and documentation. Checks included API tests, browser walkthroughs and a 50-client WebSocket run. |
+| Commentary | Gemini via Vercel AI SDK | Generated [reviewed example calls](packages/services/ai/gemini-calls.ts) from anonymous outcomes. The worker checks player names and delivery results before reuse. |
+| Ask the match | Gemini and server-side calculations | The server computes statistics from stored deliveries and accepts only verified answer phrases. Unsupported questions receive a refusal. |
+| Fan chat | Local filter and Gemini | Only an explicit approval passes model moderation. Failed provider calls keep messages hidden. |
+| Innings summaries | Gemini and stored innings facts | The worker builds three highlights from recorded deliveries and can fall back to templates. |
+
+For a runtime check, inspect the `model` field at
+[demo commentary](http://localhost:8000/api/matches/demo/commentary).
+`cached:<model>` means reused AI wording, a bare model name identifies a fresh
+generation, and `template` means deterministic text. See [AI configuration](#ai-commentary-ask-and-summaries)
+and [optional tracing](#optional-langfuse-tracing) for diagnostics.
+
 ## API contract
 
-All REST endpoints are mounted under `/api` through the tRPC OpenAPI adapter.
+REST endpoints use `/api`. Express and Better Auth handle authentication, and the tRPC OpenAPI adapter serves match operations.
 The native tRPC endpoint is `/trpc`. Unless noted, endpoints are public.
 
 | Endpoint | Auth | Request / response |
@@ -394,3 +491,9 @@ then runs `check-types`, `lint`, unit tests, `test:feed` and `test:realtime`.
 | `packages/redis` | Redis connection helper and namespace |
 | `packages/queue` | Outbox broadcast claiming and dispatch |
 | `packages/trpc` | Routers, procedures, auth middleware and OpenAPI schemas |
+
+## Winner poll and match metadata
+
+Before deploying the API, generate, inspect and apply the migration for `match_win_votes` from `packages/database/models/win-vote.ts`. The unique index limits each fan to one vote per match and demo cycle. Switching teams replaces the existing vote. Public totals refresh every 15 seconds. Previous browser-only picks do not count toward shared totals. If you tested the earlier `winner_votes` table locally, migrate those rows separately before switching to the new table.
+
+Set `SITE_URL` in the web server environment to the public web origin for canonical and Open Graph URLs. The demo uses WebPage structured data and real fixtures use SportsEvent.
