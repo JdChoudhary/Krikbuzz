@@ -10,6 +10,7 @@ import {
   SportMonksService,
   CricsheetService,
   StatsService,
+  VoteService,
 } from "@repo/services";
 
 export const matchService = new MatchService();
@@ -23,3 +24,4 @@ export const profileService = new ProfileService();
 export const chatService = new ChatService();
 export const crowdService = new CrowdService();
 export const aiService = new AiService();
+export const voteService = new VoteService();

@@ -2,6 +2,7 @@ import { pushRouter } from "./routes/push/route";
 import { aiRouter } from "./routes/ai/route";
 import { chatRouter } from "./routes/chat/route";
 import { crowdRouter } from "./routes/crowd/route";
+import { votesRouter } from "./routes/votes/route";
 import { predictionsRouter } from "./routes/predictions/route";
 import { profileRouter } from "./routes/profile/route";
 import { statsRouter } from "./routes/stats/route";
@@ -16,6 +17,7 @@ export const serverRouter = router({
   ai: aiRouter,
   chat: chatRouter,
   crowd: crowdRouter,
+  votes: votesRouter,
   matches: matchesRouter,
   predictions: predictionsRouter,
   profile: profileRouter,
