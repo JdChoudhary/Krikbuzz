@@ -36,9 +36,11 @@ export const auth = betterAuth({
           },
         }
       : undefined,
+  // Generate the schema server-side only. The API serves it behind its admin gate.
+  disabledPaths: ["/reference", "/open-api/generate-schema"],
   plugins: [
     bearer(),
-    openAPI(),
+    openAPI({ disableDefaultReference: true }),
     adminPlugin({
       defaultRole: "fan",
       adminRoles: ["admin"],
