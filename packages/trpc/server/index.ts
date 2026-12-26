@@ -22,5 +22,6 @@ export const serverRouter = router({
   stats: statsRouter,
 });
 
+export { isAdmin, resolveSessionUser } from "./trpc";
 export { createContext } from "./context";
 export type ServerRouter = typeof serverRouter;
