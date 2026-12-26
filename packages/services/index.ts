@@ -35,7 +35,7 @@ export {
   shutdownAiTelemetry,
   startAiTelemetry,
 } from "./ai/telemetry";
-export { backfillCommentary, processCommentary } from "./ai/commentary";
+export { backfillCommentary, processCommentary, writeCachedCommentary, refreshCommentary } from "./ai/commentary";
 export {
   backfillInningsSummaries,
   processInningsSummaries,

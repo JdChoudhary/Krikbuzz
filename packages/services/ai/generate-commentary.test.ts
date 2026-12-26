@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { generateCommentary } from "./generate-commentary";
+import { generateCommentary, reuseCommentary } from "./generate-commentary";
 
 const ball = {
   bowler: "Starc",
@@ -107,4 +107,29 @@ test("rate limits leave the delivery eligible for retry", async () => {
     throw Object.assign(new Error("Rate limited"), { statusCode: 429 });
   };
   assert.equal(await generateCommentary({ name: "test", complete }, ball, trace), null);
+});
+
+test("reviewed calls stay scoped to the actual players and outcome", () => {
+  for (const runs of [0, 1, 2, 3, 4, 6]) {
+    for (let seq = 1; seq <= 5; seq++) {
+      const line = reuseCommentary({ ...ball, runs, batterRuns: runs, seq });
+      assert.ok(line?.model.startsWith("cached:"));
+      assert.match(line!.content, /Kohli/);
+      assert.match(line!.content, /Starc/);
+      assert.equal(line!.translations.en, line!.content);
+    }
+  }
+  assert.equal(
+    reuseCommentary({ ...ball, isWicket: true, dismissedPlayer: "Another player" }),
+    null,
+  );
+  assert.equal(reuseCommentary({ ...ball, bowler: null }), null);
+});
+test("a valid translation cannot give an invented English score AI attribution", async () => {
+  const result = await generateCommentary(
+    { name: "test", complete: async () => JSON.stringify({ en: "99 runs", hi: "चार रन" }) },
+    ball,
+    trace,
+  );
+  assert.equal(result?.model, "template");
 });

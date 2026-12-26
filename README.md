@@ -173,12 +173,10 @@ ten seconds. Blocked and failed attempts count toward the limit.
 - HTTP 503 when moderation cannot return a valid decision.
 - Pending, blocked and failed messages stay hidden in PostgreSQL.
 
-The local abuse filter always runs. AI moderation is opt-in: set
-`CHAT_LLM_KEY` or `CHAT_LLM_MODEL` to enable the configured Gemini model. With
-neither setting, development and tests use only the local filter. In production,
-unconfigured moderation rejects publication. Chat never borrows
-`MATCH_LLM_KEY`, `MATCH_LLM_MODEL`, or the shared match key without its own chat
-setting. Use a second project key in `CHAT_LLM_KEY` for an independent quota.
+The local abuse filter always runs. Chat uses `CHAT_LLM_KEY` or the shared
+Google key. It does not inherit `MATCH_LLM_KEY` or `MATCH_LLM_MODEL`. Without
+a key or model override, development uses only the local filter and production
+rejects publication. Set `CHAT_LLM_KEY` to a separate project key for an independent quota.
 
 Approved messages are broadcast over the chat WebSocket stream without account
 IDs or moderation reasons.
@@ -214,15 +212,13 @@ Model settings:
 | `MATCH_LLM_KEY` / `MATCH_LLM_MODEL` | Optional overrides for commentary, Ask and summaries |
 | `COMMENTARY_LLM_KEY` / `COMMENTARY_LLM_MODEL` | Optional commentary-only key and model override |
 | `ASK_LLM_KEY` / `ASK_LLM_MODEL` | Optional Ask and summary key and model override |
-| `CHAT_LLM_KEY` / `CHAT_LLM_MODEL` | Chat moderation key and model. Default model when configured: `gemini-2.5-flash-lite` |
-| `COMMENTARY_MIN_INTERVAL_MS` | Minimum spacing between commentary model calls. Default: `4200` |
+| `CHAT_LLM_KEY` / `CHAT_LLM_MODEL` | Chat moderation key and model. Default model when configured: `gemini-3.1-flash-lite` |
+| `COMMENTARY_MIN_INTERVAL_MS` | Minimum spacing between commentary model calls. Default: `600000` (10 minutes), minimum 3 minutes for refreshes |
 | `AI_DEBUG` | Set to `true` to log AI requests and fallbacks. Keep off in production |
 
-Commentary defaults to `gemini-3.5-flash-lite`; Ask and summaries default to
-`gemini-2.5-flash` when no override is set. The commentary worker processes one
-model-backed job at a time with exponential cooldown after rate limits. It
-backs off and retries pending jobs. Template fallback keeps the product usable
-when the provider is rate-limited or unconfigured.
+Commentary, Ask, summaries and moderation default to `gemini-3.1-flash-lite`. Legacy 2.5 Flash and Flash Lite pins resolve to the new default.
+
+Run a worker with `WORKER_ROLE=commentary` or `all`. The worker fills pending rows in batches of 200 using reviewed, Gemini-written English calls keyed by the recorded outcome. It validates the final player names and score. The API marks reuse as `cached:<model>`. Other languages use localized templates until verified translations are available. Unsupported outcomes use an explicit template. A separate task requests fresh multilingual calls for recent deliveries, prioritizing uncovered outcomes. The default interval allows up to 144 refresh requests daily across workers. Ask, chat and innings summaries also consume quota. A provider failure leaves the existing line available.
 
 ### Optional Langfuse tracing
 
