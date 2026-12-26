@@ -1,3 +1,4 @@
+import { calls } from "./gemini-calls";
 import type { balls } from "@repo/database";
 import {
   COMMENTARY_LANGUAGES,
@@ -88,8 +89,9 @@ function validEnglish(line: string, ball: Ball, score: string) {
   if (ball.batterRuns === 3) allow("three third");
   if (ball.batterRuns === 4 || ball.batterRuns === 6)
     allow("rope boundary fence finds found all way four");
-  if (ball.batterRuns === 6) allow("clears cleared over maximum big huge massive six");
-  if (ball.isWicket) allow("wicket gone out go has breakthrough dismisses dismissed claims removes");
+  if (ball.batterRuns === 6) allow("clears cleared ropes over maximum big huge massive six");
+  if (ball.isWicket)
+    allow("wicket gone out go has breakthrough dismisses dismissed claims removes");
   return (rest.match(/[a-z']+/g) ?? []).every((word) => allowed.has(word));
 }
 
@@ -180,7 +182,7 @@ export async function generateCommentary(
             translations[lang] = localizedFallbackLine(ball, lang);
           }
         }
-        const accepted = acceptedCount > 0;
+        const accepted = enValid;
         recordAiScore({
           name: "grounding_valid",
           value: acceptedCount / COMMENTARY_LANGUAGES.length,
@@ -223,4 +225,26 @@ export async function generateCommentary(
     }
     return fallback();
   });
+}
+
+/** Only reuse reviewed English calls with exactly the same scoring outcome. */
+export function reuseCommentary(ball: Ball): GeneratedCommentary | null {
+  if (
+    !ball.bowler ||
+    !ball.striker ||
+    (ball.isWicket && ball.dismissedPlayer && ball.dismissedPlayer !== ball.striker)
+  )
+    return null;
+  const key = outcome({ ...ball, striker: "BatterName", dismissedPlayer: "BatterName" });
+  const options = calls.lines[key];
+  if (!options?.length) return null;
+  const content = options[ball.seq % options.length]!.replace(/BowlerName|BatterName/g, (token) =>
+    token === "BowlerName" ? ball.bowler! : ball.striker!,
+  );
+  if (!validEnglish(content, ball, outcome(ball))) return null;
+  return {
+    content,
+    translations: { ...localizedFallbackMap(ball), en: content },
+    model: "cached:" + calls.model,
+  };
 }
