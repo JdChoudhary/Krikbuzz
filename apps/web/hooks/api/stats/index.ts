@@ -47,16 +47,3 @@ export function useSyncCricsheet() {
     }),
   );
 }
-
-export function useSyncCricLive() {
-  const trpc = useTRPC();
-  const qc = useQueryClient();
-  return useMutation(
-    trpc.stats.syncCricLive.mutationOptions({
-      onSuccess: () => {
-        void qc.invalidateQueries(trpc.stats.pathFilter());
-        void qc.invalidateQueries(trpc.matches.pathFilter());
-      },
-    }),
-  );
-}

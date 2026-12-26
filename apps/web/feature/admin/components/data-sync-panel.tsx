@@ -3,7 +3,7 @@
 import { Database, LoaderCircle, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useAdminSyncStatus, useSyncCricLive, useSyncCricsheet } from "~/hooks/api/stats";
+import { useAdminSyncStatus, useSyncCricsheet } from "~/hooks/api/stats";
 
 function formatDateTime(value: Date | string | null | undefined) {
   if (!value) return "Never";
@@ -19,11 +19,7 @@ function formatDateTime(value: Date | string | null | undefined) {
 export function DataSyncPanel() {
   const status = useAdminSyncStatus(true);
   const cricsheet = useSyncCricsheet();
-  const criclive = useSyncCricLive();
   const [feedback, setFeedback] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
-
-  const quota = status.data?.cricliveQuota;
-  const pct = quota && quota.limit > 0 ? Math.min(100, (quota.used / quota.limit) * 100) : 0;
 
   async function runCricsheet() {
     setFeedback(null);
@@ -41,22 +37,6 @@ export function DataSyncPanel() {
     }
   }
 
-  async function runCricLive(mode: "schedule" | "live") {
-    setFeedback(null);
-    try {
-      const res = await criclive.mutateAsync({ mode });
-      setFeedback({
-        tone: "ok",
-        text: `CricLive ${mode} synced: ${res.savedCount}/${res.fixturesFound} saved. Quota ${res.quota.used}/${res.quota.limit}.`,
-      });
-    } catch (e) {
-      setFeedback({
-        tone: "error",
-        text: e instanceof Error ? e.message : "CricLive sync failed.",
-      });
-    }
-  }
-
   return (
     <section
       aria-labelledby="data-sync-heading"
@@ -70,11 +50,10 @@ export function DataSyncPanel() {
             Admin only · Data pipelines
           </p>
           <h2 id="data-sync-heading" className="mt-1.5 text-lg font-semibold tracking-tight">
-            Cricsheet &amp; CricLive Sync
+            Cricsheet sync
           </h2>
           <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-            Manage monthly historical stats imports, live series/match sync jobs, and the persistent
-            100 calls/day CricLive API quota.
+            Import historical series, players and match statistics from Cricsheet.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -91,62 +70,16 @@ export function DataSyncPanel() {
             )}
             Sync Cricsheet
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={criclive.isPending}
-            onClick={() => void runCricLive("schedule")}
-            className="min-h-10 rounded-xl text-xs font-semibold"
-          >
-            Sync Schedule
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={criclive.isPending}
-            onClick={() => void runCricLive("live")}
-            className="min-h-10 rounded-xl text-xs font-semibold"
-          >
-            Sync Live
-          </Button>
         </div>
       </div>
 
-      <div className="mt-5 grid gap-4 md:grid-cols-2">
+      <div className="mt-5">
         <div className="rounded-xl border bg-background/60 p-4">
-          <p className="text-xs font-semibold">CricLive Daily Quota ({quota?.quotaDate ?? "UTC"})</p>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-xl font-bold tabular-nums">
-              {quota?.used ?? 0}
-              <span className="text-xs font-medium text-muted-foreground">
-                {" "}
-                / {quota?.limit ?? 100} calls
-              </span>
-            </span>
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {quota?.remaining ?? 100} left
-            </span>
-          </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
-            <div
-              className={`h-full transition-all ${pct >= 90 ? "bg-red-500" : pct >= 70 ? "bg-amber-500" : "bg-primary"}`}
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-          {quota?.lastCallAt && (
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              Last call: {quota.lastEndpoint} ({quota.lastStatus ?? "—"}) ·{" "}
-              {formatDateTime(quota.lastCallAt)}
-            </p>
-          )}
-        </div>
-
-        <div className="rounded-xl border bg-background/60 p-4">
-          <p className="text-xs font-semibold">Scheduled Sync Jobs</p>
+          <p className="text-xs font-semibold">Import status</p>
           <div className="mt-2 space-y-2">
             {(status.data?.jobs ?? []).length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                No runs recorded yet. Click a sync button above or enable worker roles.
+                No imports yet. Select Sync Cricsheet to start.
               </p>
             ) : (
               status.data?.jobs.map((job) => (
@@ -157,7 +90,7 @@ export function DataSyncPanel() {
                       className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
                         job.status === "ok"
                           ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                          : job.status === "error" || job.status === "quota_exhausted"
+                          : job.status === "error"
                             ? "bg-red-500/10 text-red-600 dark:text-red-400"
                             : "bg-muted text-muted-foreground"
                       }`}
