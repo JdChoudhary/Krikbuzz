@@ -42,3 +42,5 @@ export const aiArtifactStatusEnum = pgEnum("ai_artifact_status", [
   "ready",
   "failed",
 ]);
+
+export const winVoteSideEnum = pgEnum("win_vote_side", ["home", "away"]);

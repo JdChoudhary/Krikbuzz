@@ -1,95 +1,91 @@
 "use client";
-
-import { Check, Vote } from "lucide-react";
-import { useState } from "react";
-
-import { cn } from "@/lib/utils";
-
+import Link from "next/link";
+import { Check } from "lucide-react";
+import { authClient } from "~/feature/auth/lib/auth-client";
+import { useWinnerPoll } from "~/hooks/api/votes";
 import { teamCode } from "../lib/scorecard";
-
-type Choice = "home" | "away";
-function initialChoice(matchId: string): Choice | null {
-  try {
-    const stored = window.localStorage.getItem(`kb-win-vote:${matchId}`);
-    return stored === "home" || stored === "away" ? stored : null;
-  } catch {
-    return null;
-  }
-}
 
 export function WinVoteCard({
   matchId,
+  cycle,
   homeTeam,
   awayTeam,
+  homeCode,
+  awayCode,
 }: {
   matchId: string;
+  cycle: number;
   homeTeam: string;
   awayTeam: string;
+  homeCode?: string | null;
+  awayCode?: string | null;
 }) {
-  const [choice, setChoice] = useState<Choice | null>(() => initialChoice(matchId));
-
-  const vote = (side: Choice) => {
-    setChoice(side);
-    try {
-      window.localStorage.setItem(`kb-win-vote:${matchId}`, side);
-    } catch {
-      // Storage can be blocked; the vote still shows for this session.
-    }
-  };
-
+  const session = authClient.useSession();
+  const user = session.data?.user;
+  const { poll, vote } = useWinnerPoll(matchId, cycle, user?.id);
+  const result = poll.data;
+  const total = result?.totalVotes ?? 0;
+  const homeShare = result?.homePercent ?? 0;
   return (
-    <section aria-label="Pick the winner">
-      <div className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-1.5 text-sm font-semibold tracking-tight">
-            <Vote aria-hidden="true" className="size-4 text-sky-500" />
-            Who will win?
-          </h2>
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="Vote for the winner">
-          {(
-            [
-              { side: "home", name: homeTeam },
-              { side: "away", name: awayTeam },
-            ] as const
-          ).map((team) => {
-            const selected = choice === team.side;
-            return (
-              <button
-                aria-label={`Vote for ${team.name}${selected ? " (your vote)" : ""}`}
-                aria-pressed={selected}
-                className={cn(
-                  "flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl border bg-card px-2 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                  selected
-                    ? "border-sky-500 bg-sky-500/10 text-sky-700 dark:text-sky-400"
-                    : "border-input text-sky-700 hover:bg-background dark:text-sky-400",
-                )}
-                key={team.side}
-                onClick={() => vote(team.side)}
-                type="button"
-              >
-                <span className="inline-flex items-center gap-1">
-                  {selected && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
-                  {teamCode(team.name)}
-                </span>
-                <span className="text-[10px] font-medium tabular-nums text-muted-foreground">
-                  {team.name}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <p className="mt-2.5 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
-          <span>
-            {choice
-              ? `You voted for ${choice === "home" ? homeTeam : awayTeam}.`
-              : "Tap a team to vote."}
-          </span>
-          <span className="rounded-full border bg-background px-1.5 py-0.5 font-medium">
-            Local pick only
-          </span>
-        </p>
+    <section aria-label="Winner poll" className="rounded-2xl border bg-card p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold">Who will win?</h2>
+        <span className="text-xs tabular-nums text-muted-foreground" role="status">
+          {result
+            ? total.toLocaleString("en-IN") + " total votes"
+            : poll.isError
+              ? "Votes unavailable"
+              : "Loading votes…"}
+        </span>
       </div>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        {(["home", "away"] as const).map((side) => {
+          const home = side === "home",
+            name = home ? homeTeam : awayTeam;
+          const selected = result?.choice === side;
+          const label = (
+            <>
+              {selected && <Check aria-hidden className="size-4" />}
+              {(home ? homeCode : awayCode) || teamCode(name)}{" "}
+              {!!total && (
+                <span className="text-xs tabular-nums">{home ? homeShare : 100 - homeShare}%</span>
+              )}
+            </>
+          );
+          const className =
+            "flex min-h-11 items-center justify-center gap-2 rounded-xl border border-sky-500/30 font-semibold text-sky-700 hover:bg-sky-500/10 aria-pressed:border-sky-500 aria-pressed:bg-sky-500/10 dark:text-sky-300";
+          return user ? (
+            <button
+              type="button"
+              title={name}
+              key={side}
+              aria-pressed={selected}
+              className={className}
+              disabled={vote.isPending || selected}
+              onClick={() => vote.mutate({ matchId, cycle, side })}
+            >
+              {label}
+            </button>
+          ) : (
+            <Link
+              key={side}
+              title={"Sign in to vote for " + name}
+              className={className}
+              href={"/login?redirect=" + encodeURIComponent("/matches/" + matchId)}
+            >
+              {label}
+            </Link>
+          );
+        })}
+      </div>
+      {!user && !session.isPending && (
+        <p className="mt-2 text-xs text-muted-foreground">Sign in to vote.</p>
+      )}
+      {vote.isError && (
+        <p className="mt-2 text-xs text-destructive" role="alert">
+          {vote.error.message}
+        </p>
+      )}
     </section>
   );
 }

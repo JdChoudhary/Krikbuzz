@@ -204,7 +204,10 @@ function MatchCycle({
                         <div className="grid min-w-0 gap-4 sm:gap-6">
                           {predictionPanel}
                           <WinVoteCard
-                            matchId={matchId + ":" + cycle}
+                            matchId={matchId}
+                            cycle={scoreboard.cycleStart}
+                            homeCode={scoreboard.providerInfo?.home.code}
+                            awayCode={scoreboard.providerInfo?.away.code}
                             homeTeam={matchSummary?.homeTeam ?? titleHome}
                             awayTeam={matchSummary?.awayTeam ?? titleAway}
                           />
@@ -301,7 +304,10 @@ function MatchCycle({
                     )}
                     {overview && !completed && preMatch && (
                       <WinVoteCard
-                        matchId={matchId + ":" + cycle}
+                        matchId={matchId}
+                        cycle={scoreboard.cycleStart}
+                        homeCode={scoreboard.providerInfo?.home.code}
+                        awayCode={scoreboard.providerInfo?.away.code}
                         homeTeam={matchSummary?.homeTeam ?? titleHome}
                         awayTeam={matchSummary?.awayTeam ?? titleAway}
                       />
