@@ -2,7 +2,9 @@ import path from "node:path";
 
 import type { NextConfig } from "next";
 
-const apiOrigin = (process.env.API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+const apiOrigin = (process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000")
+  .replace(/\/(?:api\/)?trpc\/?$/, "")
+  .replace(/\/$/, "");
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@repo/trpc", "@repo/realtime"],
@@ -11,6 +13,10 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return [
+      {
+        source: "/api/auth/:path*",
+        destination: `${apiOrigin}/api/auth/:path*`,
+      },
       {
         source: "/api/trpc/:path*",
         destination: `${apiOrigin}/trpc/:path*`,

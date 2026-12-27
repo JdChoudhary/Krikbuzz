@@ -1,17 +1,8 @@
 import { adminClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
-const rawBaseUrl =
-  process.env.NEXT_PUBLIC_AUTH_URL ??
-  process.env.NEXT_PUBLIC_API_URL ??
-  "http://localhost:8000";
-
-// The API URL may include the tRPC path; Better Auth lives at the origin.
-const baseURL = rawBaseUrl.replace(/\/(?:api\/)?trpc\/?$/, "").replace(/\/$/, "");
-
-export { baseURL as authApiBaseUrl };
-
 export const authClient = createAuthClient({
-  baseURL,
+  // The browser must receive and send its session cookie on the frontend host.
+  baseURL: typeof window === "undefined" ? undefined : window.location.origin,
   plugins: [adminClient()],
 });
