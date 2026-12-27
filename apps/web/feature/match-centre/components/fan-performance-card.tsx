@@ -17,23 +17,7 @@ function Metric({ label, value }: { label: string; value: string }) {
 export function FanPerformanceCard({ matchId }: { matchId: string }) {
   const { performance, isLoading, isError, error, refetch } = useFanPerformance(matchId);
 
-  if (isLoading) {
-    return (
-      <section
-        aria-label="Loading your performance"
-        className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5"
-        role="status"
-      >
-        <div className="h-4 w-36 animate-pulse rounded bg-muted" />
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          {[0, 1, 2].map((item) => (
-            <div className="h-16 animate-pulse rounded-xl bg-muted" key={item} />
-          ))}
-        </div>
-        <div className="mt-3 h-14 animate-pulse rounded-xl bg-muted" />
-      </section>
-    );
-  }
+  if (isLoading || performance?.hasPredicted === false) return null;
 
   if (isError || !performance) {
     return (

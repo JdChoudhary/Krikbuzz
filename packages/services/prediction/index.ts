@@ -179,7 +179,10 @@ export class PredictionService {
     });
   }
 
-  async getPerformance(matchId: string, userId: string): Promise<FanPerformance> {
+  async getPerformance(
+    matchId: string,
+    userId: string,
+  ): Promise<FanPerformance & { hasPredicted: boolean }> {
     const [match] = await db
       .select({
         id: matches.id,
@@ -192,11 +195,12 @@ export class PredictionService {
       .limit(1);
     if (!match) throw new ServiceError(`Match ${matchId} not found`, 404, "MATCH_NOT_FOUND");
 
-    const picks = await db
+    const allPicks = await db
       .select({
         innings: predictions.innings,
         overNumber: predictions.overNumber,
         points: predictions.points,
+        scored: predictions.scored,
       })
       .from(predictions)
       .where(
@@ -204,10 +208,12 @@ export class PredictionService {
           eq(predictions.matchId, matchId),
           eq(predictions.cycleStart, match.cycleStart),
           eq(predictions.userId, userId),
-          eq(predictions.scored, true),
         ),
       )
       .orderBy(asc(predictions.innings), asc(predictions.overNumber));
+    const picks = allPicks
+      .filter((pick) => pick.scored)
+      .map(({ innings, overNumber, points }) => ({ innings, overNumber, points }));
 
     const ranked = await db
       .select({ userId: matchUserStats.userId })
@@ -227,12 +233,15 @@ export class PredictionService {
       );
     const index = ranked.findIndex((row) => row.userId === userId);
 
-    return summarizePerformance({
-      picks,
-      oversPerInnings: match.oversPerInnings,
-      rank: index === -1 ? null : index + 1,
-      matchCompleted: match.status === "completed",
-    });
+    return {
+      ...summarizePerformance({
+        picks,
+        oversPerInnings: match.oversPerInnings,
+        rank: index === -1 ? null : index + 1,
+        matchCompleted: match.status === "completed",
+      }),
+      hasPredicted: allPicks.length > 0,
+    };
   }
 
   async getLeaderboard(matchId: string, limit = 50): Promise<LeaderboardEntry[]> {

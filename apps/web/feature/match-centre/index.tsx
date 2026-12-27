@@ -132,7 +132,7 @@ function MatchCycle({
           <MatchTabs {...section} />
 
           <main
-            className="relative mx-auto max-w-6xl px-4 pb-12 pt-4 sm:px-6 sm:pt-6 lg:px-8"
+            className="relative mx-auto max-w-6xl px-2 pb-12 pt-2 sm:px-6 sm:pt-6 lg:px-8"
             id="main-content"
             tabIndex={-1}
           >
