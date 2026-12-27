@@ -1,9 +1,8 @@
 # Krikbuzz Live
 
-Krikbuzz is a live cricket match product. It includes an Express/tRPC API, a
-WebSocket gateway, background workers, and a Next.js PWA. Fans can follow
-ball-by-ball updates, predict overs, chat, and ask grounded questions about a
-match.
+**What I built** — [Krikbuzz Live](https://krikbuzz.jdchoudhary.com/matches/demo) lets cricket fans follow every ball, predict the next over, compete on the leaderboard, chat and ask questions about the match.<br>
+**How it works** — A Next.js PWA connects to Express and tRPC, PostgreSQL stores every delivery for replay, and Redis and WebSockets distribute updates while background workers run the demo and generate Gemini commentary.<br>
+**What I’d do next** — I’d trace each ball from database commit to screen, bring delivery below one second for 50 concurrent fans and keep the demo bowling at least once every three seconds.
 
 [Setup](#quick-start) · [Environment](#environment-setup) · [Test logins](#test-logins) · [Feature status](#feature-status) · [AI usage log](#ai-usage-log) · [Tests](#testing-and-ci)
 
@@ -92,9 +91,21 @@ curl -fsS http://localhost:8000/api/matches/demo/scoreboard
 
 ## Test logins
 
-**Placeholder accounts only.** These addresses are examples for local testing.
-No passwords are provisioned by the seed. Replace the demo details before sharing
-a hosted walkthrough and distribute privileged credentials privately.
+### Hosted demo
+
+[Sign in](https://krikbuzz.jdchoudhary.com/login), then open the [live match](https://krikbuzz.jdchoudhary.com/matches/demo).
+
+| Account | Email | Password |
+| --- | --- | --- |
+| Shared fan | `krikbuzz.fan@example.test` | `FanDemo@123` |
+| Admin walkthrough | `krikbuzz.admin@example.test` | `AdminDemo@123` |
+
+The shared fan may already have a prediction for the next over. Use a separate account to make your own picks.
+The admin account has access to the [dashboard](https://krikbuzz.jdchoudhary.com/admin), simulation controls and data imports. Keep the shared fan account unprivileged.
+
+### Local development
+
+The local seed creates no passwords. Create these example accounts yourself.
 
 | Role | Example email | Password | What to try |
 | --- | --- | --- | --- |
