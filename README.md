@@ -446,6 +446,19 @@ one. See `packages/services/prediction/gamification.ts` for thresholds.
 
 ## Testing and CI
 
+### Render health checks
+
+In GitHub, open **Settings → Secrets and variables → Actions → Variables** and
+add the repository variable `API_HEALTH_URL` with the full public URL, for
+example `https://YOUR-SERVICE.onrender.com/api/health`. The workflow passes it
+to the runner as an environment variable. Render and local `.env` values are
+not automatically available to GitHub Actions.
+
+Use **Actions → API health → Run workflow** to test it. Scheduled runs skip
+when the variable is empty. Each five-minute run checks immediately and again
+150 seconds later. Both checks require HTTP 200 and JSON with `status: "ok"`.
+Delayed schedules can leave gaps, and waiting consumes runner time.
+
 From the repository root, with a development database role that can create
 schemas:
 

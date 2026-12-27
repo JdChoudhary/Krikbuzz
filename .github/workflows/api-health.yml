@@ -1,0 +1,48 @@
+name: API health
+
+on:
+  schedule:
+    - cron: "2-59/5 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: krikbuzz-api-health
+  cancel-in-progress: false
+
+jobs:
+  health:
+    if: vars.API_HEALTH_URL != '' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      API_HEALTH_URL: ${{ vars.API_HEALTH_URL }}
+    steps:
+      - name: Check API health twice, 150 seconds apart
+        shell: bash
+        run: |
+          if [[ "$API_HEALTH_URL" != https://*/api/health ]]; then
+            echo "::error::Set API_HEALTH_URL to the full HTTPS URL ending in /api/health."
+            exit 1
+          fi
+
+          # GitHub schedules at five-minute intervals. Offset the second
+          # request from the first start, including any Render cold start.
+          start=$SECONDS
+          failures=0
+          for attempt in 0 1; do
+            delay=$((start + attempt * 150 - SECONDS))
+            if (( delay > 0 )); then sleep "$delay"; fi
+            echo "Check $((attempt + 1))/2 at $(date -u +%FT%TZ)"
+            if code=$(curl --silent --show-error --connect-timeout 10 --max-time 90 \
+                --output "$RUNNER_TEMP/health.json" --write-out '%{http_code}' "$API_HEALTH_URL") &&
+                [[ "$code" == 200 ]] &&
+                jq -e -s 'length == 1 and .[0].status == "ok"' "$RUNNER_TEMP/health.json" >/dev/null; then
+              echo "Healthy"
+            else
+              echo "::error::API health check failed (HTTP $code)."
+              failures=$((failures + 1))
+            fi
+          done
+          exit "$failures"
