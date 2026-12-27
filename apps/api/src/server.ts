@@ -1,24 +1,18 @@
 import express from "express";
-import { logger } from "@repo/logger";
 import cors from "cors";
 import { auth } from "@repo/auth";
 import { APIError } from "better-auth/api";
 import { toNodeHandler } from "better-auth/node";
 
 import * as trpcExpress from "@trpc/server/adapters/express";
-import { generateOpenApiDocument, createOpenApiExpressMiddleware } from "trpc-to-openapi";
-import { apiReference } from "@scalar/express-api-reference";
+import { createOpenApiExpressMiddleware } from "trpc-to-openapi";
+import { mountDocs } from "./docs";
 
 import { serverRouter, createContext } from "@repo/trpc/server";
 
 import { env } from "./env";
 
 export const app = express();
-const openApiDocument = generateOpenApiDocument(serverRouter, {
-  title: "Krikbuzz OpenAPI",
-  version: "1.0.0",
-  baseUrl: env.BASE_URL.concat("/api"),
-});
 
 if (env.NODE_ENV !== "prod") {
   const allowedOrigins = new Set(
@@ -36,6 +30,8 @@ if (env.NODE_ENV !== "prod") {
     }),
   );
 }
+
+mountDocs(app);
 
 // Custom auth routes first, so they win over the Better Auth catch-all.
 // They must run before the global JSON parser because the catch-all needs the raw body.
@@ -120,14 +116,6 @@ app.get("/", (req, res) => {
 app.get("/health", (req, res) => {
   return res.json({ message: "Krikbuzz server is healthy", healthy: true });
 });
-
-logger.debug(`openapi.json: ${env.BASE_URL}/openapi.json`);
-app.get("/openapi.json", (req, res) => {
-  return res.json(openApiDocument);
-});
-
-logger.debug(`docs: ${env.BASE_URL}/docs`);
-app.use("/docs", apiReference({ url: "/openapi.json" }));
 
 app.use(
   "/api",
