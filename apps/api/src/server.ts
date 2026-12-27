@@ -14,7 +14,7 @@ import { env } from "./env";
 
 export const app = express();
 
-if (env.NODE_ENV !== "prod") {
+if (env.NODE_ENV !== "production" || process.env.AUTH_TRUSTED_ORIGINS?.trim()) {
   const allowedOrigins = new Set(
     (process.env.AUTH_TRUSTED_ORIGINS ?? "http://localhost:3000")
       .split(",")

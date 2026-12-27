@@ -26,7 +26,7 @@ async function init() {
         repairing = false;
       }
     };
-    server.listen(PORT, () => {
+    server.listen(PORT, "0.0.0.0", () => {
       void repair();
       const timer = setInterval(repair, 10000);
       server.once("close", () => clearInterval(timer));

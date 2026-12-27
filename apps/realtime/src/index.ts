@@ -310,7 +310,8 @@ server.on("upgrade", (req, socket, head) => {
     );
   });
 });
-server.listen(port, () => console.log("Realtime listening", port));
+// A colocated API can forward /ws to loopback. Standalone gateways keep their default bind.
+server.listen({ port, host: process.env.REALTIME_HOST }, () => console.log("Realtime listening", port));
 function shutdown() {
   clearInterval(repair);
   clearInterval(heartbeat);

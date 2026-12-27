@@ -429,12 +429,13 @@ one. See `packages/services/prediction/gamification.ts` for thresholds.
 | `PORT` | `8000` | API HTTP port |
 | `BASE_URL` | `http://localhost:8000` | Public API origin used in docs and responses |
 | `REALTIME_PORT` | `8001` | Gateway listener for `/ws`, `/health`, `/ready` |
+| `REALTIME_HOST` | All interfaces | Set to `127.0.0.1` when hosting the gateway alongside the API on Render. |
 | `REALTIME_ORIGIN` | `http://127.0.0.1:8001` | API upstream for WebSocket upgrades |
 | `REALTIME_MAX_CONNECTIONS` | `10000` | Pending and active sockets per API or gateway process |
 | `REALTIME_JOINS_PER_SECOND` | `250` | Upgrade tokens per second per process, with one-second burst |
 | `REALTIME_READS_PER_SECOND` | `128` | Shared match/replay read rate per gateway process |
 | `WORKER_ROLE` | `publisher` (built) / `all` (dev) | Worker role selection |
-| `NODE_ENV` | `development` | Runtime mode (`development`, `test`, `prod`/`production` in auth/services) |
+| `NODE_ENV` | `development` | Use `production` on Render. Other supported values are `development` and `test`. |
 | `LOGGER_LEVEL` | package default | Log level |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | API origin for the web app |
 | `NEXT_PUBLIC_WS_URL` | same-origin `/ws` | Public WebSocket endpoint for the web app |

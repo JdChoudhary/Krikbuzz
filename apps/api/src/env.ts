@@ -13,7 +13,7 @@ const envSchema = z.object({
     .regex(/^http:\/\//)
     .default("http://127.0.0.1:8001"),
   PORT: z.string().optional(),
-  NODE_ENV: z.enum(["development", "prod", "test"]).default("development"),
+  NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   BASE_URL: z.string().default("http://localhost:8000"),
 });
 
